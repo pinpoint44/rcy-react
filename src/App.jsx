@@ -1,3 +1,4 @@
+import ProjectDetailPage from './features/projects/ProjectDetailPage'
 import EventDetailPage from './features/events/EventDetailPage'
 import { Routes, Route, Navigate } from 'react-router-dom'
 import Layout from './components/Layout'
@@ -31,6 +32,7 @@ export default function App() {
         <Route path="events" element={guard('events:view', <EventsPage />)} />
         <Route path="events/:id" element={guard('events:view', <EventDetailPage />)} />
         <Route path="projects" element={guard('projects:view', <ProjectsPage />)} />
+        <Route path="projects/:id" element={guard('projects:view', <ProjectDetailPage />)} />
         <Route path="inventory" element={guard('inventory:view', <InventoryPage />)} />
         <Route path="files" element={guard('files:view', <FilesPage />)} />
         <Route path="members" element={guard('members:view', <MembersPage />)} />

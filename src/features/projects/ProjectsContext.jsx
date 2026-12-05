@@ -1,0 +1,133 @@
+import { createContext, useContext, useState } from 'react'
+import { SEED_PROJECTS } from './projectsData'
+
+const ProjectsContext = createContext(null)
+
+export function ProjectsProvider({ children }) {
+  const [projects, setProjects] = useState(SEED_PROJECTS)
+
+  // Apply a change to one project.
+  const change = (id, fn) =>
+    setProjects((prev) => prev.map((p) => (p.id === id ? fn(p) : p)))
+
+  // ---------- Projects ----------
+
+  // Returns the new project's id.
+  const addProject = (data, user) => {
+    const id = crypto.randomUUID()
+    setProjects((prev) => [
+      ...prev,
+      {
+        id,
+        title: data.title,
+        description: data.description ?? '',
+        status: 'planning',
+        startDate: data.startDate,
+        endDate: data.endDate,
+        ownerId: user.id,
+        ownerName: user.name,
+        memberIds: [],
+        tasks: [],
+      },
+    ])
+    return id
+  }
+
+  const updateProject = (id, data) =>
+    change(id, (p) => ({
+      ...p,
+      title: data.title,
+      description: data.description ?? '',
+      startDate: data.startDate,
+      endDate: data.endDate,
+    }))
+
+  const setProjectStatus = (id, status) => change(id, (p) => ({ ...p, status }))
+
+  const deleteProject = (id) =>
+    setProjects((prev) => prev.filter((p) => p.id !== id))
+
+  // ---------- Team ----------
+
+  const addMember = (id, memberId) =>
+    change(id, (p) =>
+      p.memberIds.includes(memberId)
+        ? p
+        : { ...p, memberIds: [...p.memberIds, memberId] },
+    )
+
+  // Removing someone from the team unassigns their tasks.
+  const removeMember = (id, memberId) =>
+    change(id, (p) => ({
+      ...p,
+      memberIds: p.memberIds.filter((m) => m !== memberId),
+      tasks: p.tasks.map((t) =>
+        t.assigneeId === memberId ? { ...t, assigneeId: null } : t,
+      ),
+    }))
+
+  // ---------- Tasks ----------
+
+  const addTask = (id, data) =>
+    change(id, (p) => ({
+      ...p,
+      tasks: [
+        ...p.tasks,
+        {
+          id: crypto.randomUUID(),
+          title: data.title,
+          assigneeId: data.assigneeId || null,
+          dueDate: data.dueDate ?? '',
+          status: 'todo',
+        },
+      ],
+    }))
+
+  const updateTask = (id, taskId, data) =>
+    change(id, (p) => ({
+      ...p,
+      tasks: p.tasks.map((t) =>
+        t.id === taskId
+          ? {
+              ...t,
+              title: data.title,
+              assigneeId: data.assigneeId || null,
+              dueDate: data.dueDate ?? '',
+            }
+          : t,
+      ),
+    }))
+
+  const setTaskStatus = (id, taskId, status) =>
+    change(id, (p) => ({
+      ...p,
+      tasks: p.tasks.map((t) => (t.id === taskId ? { ...t, status } : t)),
+    }))
+
+  const deleteTask = (id, taskId) =>
+    change(id, (p) => ({ ...p, tasks: p.tasks.filter((t) => t.id !== taskId) }))
+
+  return (
+    <ProjectsContext.Provider
+      value={{
+        projects,
+        addProject,
+        updateProject,
+        setProjectStatus,
+        deleteProject,
+        addMember,
+        removeMember,
+        addTask,
+        updateTask,
+        setTaskStatus,
+        deleteTask,
+      }}
+    >
+      {children}
+    </ProjectsContext.Provider>
+  )
+}
+
+export function useProjects() {
+  return useContext(ProjectsContext)
+}

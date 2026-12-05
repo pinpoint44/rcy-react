@@ -20,3 +20,16 @@ export const SEED_LOANS = [
     returnedAt: null,
   },
 ]
+
+export const SEED_BAGS = [
+  {
+    id: 'b1',
+    name: 'Event Bag A',
+    notes: 'Standard kit for outdoor events',
+    assignedTo: 'm1',
+    contents: [
+      { itemId: 'i4', quantity: 5 },
+      { itemId: 'i3', quantity: 2 },
+    ],
+  },
+]

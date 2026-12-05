@@ -5,17 +5,42 @@ import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
 import ItemForm from './ItemForm'
 import BorrowForm from './BorrowForm'
+import BagsTab from './BagsTab'
 
 export default function InventoryPage() {
-  const { items, loans, getAvailable, isLowStock, addItem, borrowItem, returnLoan } =
-    useInventory()
+  const {
+    items,
+    loans,
+    bags,
+    getInUse,
+    getAvailable,
+    isLowStock,
+    addItem,
+    updateItem,
+    deleteItem,
+    borrowItem,
+    returnLoan,
+  } = useInventory()
+
   const [tab, setTab] = useState('items')
   const [showItemForm, setShowItemForm] = useState(false)
   const [borrowingId, setBorrowingId] = useState(null)
+  const [editingId, setEditingId] = useState(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
 
   const handleAdd = (data) => {
     addItem(data)
     setShowItemForm(false)
+  }
+
+  const handleUpdate = (id, data) => {
+    updateItem(id, data)
+    setEditingId(null)
+  }
+
+  const handleDelete = (id) => {
+    deleteItem(id)
+    setConfirmDeleteId(null)
   }
 
   const handleBorrow = (item, data) => {
@@ -34,7 +59,7 @@ export default function InventoryPage() {
     <div>
       <PageHeader
         title="Inventory"
-        subtitle="What we own, what is out on loan, and what is running low."
+        subtitle="What we own, what is out on loan or in a bag, and what is running low."
       />
 
       <div className="space-y-4 px-6 pb-6">
@@ -42,6 +67,7 @@ export default function InventoryPage() {
           <div className="flex gap-1">
             {[
               ['items', 'Items'],
+              ['bags', `Bags (${bags.length})`],
               ['loans', `Loans (${activeLoans.length} out)`],
             ].map(([key, label]) => (
               <button
@@ -74,9 +100,34 @@ export default function InventoryPage() {
 
         {tab === 'items' && (
           <div className="space-y-3">
+            {items.length === 0 && <p className="text-gray-500">No items yet.</p>}
+
             {items.map((item) => {
+              const inUse = getInUse(item)
+
+              if (editingId === item.id) {
+                return (
+                  <ItemForm
+                    key={item.id}
+                    title={`Edit ${item.name}`}
+                    submitLabel="Save changes"
+                    initialValues={{
+                      name: item.name,
+                      category: item.category,
+                      total: item.total,
+                      lowStockAt: item.lowStockAt,
+                      condition: item.condition,
+                    }}
+                    minTotal={Math.max(1, inUse)}
+                    onSubmit={(data) => handleUpdate(item.id, data)}
+                    onCancel={() => setEditingId(null)}
+                  />
+                )
+              }
+
               const available = getAvailable(item)
               const low = isLowStock(item)
+
               return (
                 <div key={item.id} className="rounded bg-white p-4 shadow">
                   <div className="flex flex-wrap items-start justify-between gap-2">
@@ -102,16 +153,70 @@ export default function InventoryPage() {
                     </div>
                   </div>
 
-                  <Can permission="inventory:edit">
-                    {borrowingId !== item.id && (
+                  <div className="mt-3 flex flex-wrap gap-2">
+                    <Can permission="inventory:edit">
+                      {borrowingId !== item.id && (
+                        <button
+                          onClick={() => setBorrowingId(item.id)}
+                          disabled={available === 0}
+                          className="rounded border border-red-700 px-3 py-1 text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Borrow
+                        </button>
+                      )}
+                    </Can>
+
+                    <Can permission="inventory:manage">
                       <button
-                        onClick={() => setBorrowingId(item.id)}
-                        disabled={available === 0}
-                        className="mt-3 rounded border border-red-700 px-3 py-1 text-sm text-red-700 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        onClick={() => setEditingId(item.id)}
+                        className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
                       >
-                        Borrow
+                        Edit
                       </button>
+
+                      {confirmDeleteId !== item.id && (
+                        <button
+                          onClick={() => setConfirmDeleteId(item.id)}
+                          disabled={inUse > 0}
+                          title={inUse > 0 ? 'Return loans and empty bags first' : ''}
+                          className="rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                        >
+                          Delete
+                        </button>
+                      )}
+                    </Can>
+                  </div>
+
+                  <Can permission="inventory:manage">
+                    {inUse > 0 && (
+                      <p className="mt-2 text-xs text-gray-500">
+                        {inUse} in use (on loan or in bags). Return loans and remove it from bags
+                        before deleting this item.
+                      </p>
                     )}
+
+                    {confirmDeleteId === item.id && (
+                      <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3">
+                        <span className="text-sm text-red-800">
+                          Delete {item.name}? This can't be undone.
+                        </span>
+                        <button
+                          onClick={() => handleDelete(item.id)}
+                          className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
+                        >
+                          Yes, delete
+                        </button>
+                        <button
+                          onClick={() => setConfirmDeleteId(null)}
+                          className="rounded border border-gray-300 bg-white px-3 py-1 text-sm hover:bg-gray-100"
+                        >
+                          Cancel
+                        </button>
+                      </div>
+                    )}
+                  </Can>
+
+                  <Can permission="inventory:edit">
                     {borrowingId === item.id && (
                       <BorrowForm
                         item={item}
@@ -126,6 +231,8 @@ export default function InventoryPage() {
             })}
           </div>
         )}
+
+        {tab === 'bags' && <BagsTab />}
 
         {tab === 'loans' && (
           <div className="space-y-3">

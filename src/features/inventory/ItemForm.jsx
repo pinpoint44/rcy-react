@@ -3,15 +3,15 @@ import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { CATEGORIES, CONDITIONS } from './inventoryData'
 
-const schema = z.object({
-  name: z.string().min(2, 'Enter an item name'),
-  category: z.string().min(1, 'Pick a category'),
-  total: z.coerce.number().int().min(1, 'Must be at least 1'),
-  lowStockAt: z.coerce.number().int().min(0, 'Cannot be negative'),
-  condition: z.string().min(1, 'Pick a condition'),
-})
-
 const inputClass = 'mt-1 w-full rounded border border-gray-300 px-3 py-2'
+
+const DEFAULTS = {
+  name: '',
+  category: CATEGORIES[0],
+  total: 1,
+  lowStockAt: 1,
+  condition: CONDITIONS[0],
+}
 
 function Field({ label, error, children }) {
   return (
@@ -23,31 +23,38 @@ function Field({ label, error, children }) {
   )
 }
 
-export default function ItemForm({ onSubmit, onCancel }) {
+export default function ItemForm({
+  onSubmit,
+  onCancel,
+  initialValues = DEFAULTS,
+  title = 'Add item',
+  submitLabel = 'Save item',
+  minTotal = 1,
+}) {
+  // minTotal stops the total from going below what is currently on loan.
+  const schema = z.object({
+    name: z.string().min(2, 'Enter an item name'),
+    category: z.string().min(1, 'Pick a category'),
+    total: z.coerce
+      .number()
+      .int()
+      .min(minTotal, minTotal > 1 ? `${minTotal} are on loan or in bags, so total can't be lower` : 'Must be at least 1'),
+    lowStockAt: z.coerce.number().int().min(0, 'Cannot be negative'),
+    condition: z.string().min(1, 'Pick a condition'),
+  })
+
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: {
-      name: '',
-      category: CATEGORIES[0],
-      total: 1,
-      lowStockAt: 1,
-      condition: CONDITIONS[0],
-    },
+    defaultValues: initialValues,
   })
 
-  const submit = (data) => {
-    onSubmit(data)
-    reset()
-  }
-
   return (
-    <form onSubmit={handleSubmit(submit)} className="space-y-3 rounded bg-white p-4 shadow">
-      <h2 className="font-semibold">Add item</h2>
+    <form onSubmit={handleSubmit(onSubmit)} className="space-y-3 rounded bg-white p-4 shadow">
+      <h2 className="font-semibold">{title}</h2>
 
       <Field label="Item name" error={errors.name?.message}>
         <input className={inputClass} {...register('name')} />
@@ -81,7 +88,7 @@ export default function ItemForm({ onSubmit, onCancel }) {
 
       <div className="flex gap-2">
         <button type="submit" className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800">
-          Save item
+          {submitLabel}
         </button>
         <button
           type="button"

@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { Link } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
 import { useEvents, canSeeEvent } from './EventsContext'
@@ -73,7 +74,14 @@ export default function EventsPage() {
         {visible.map((event) => (
           <div key={event.id} className="rounded bg-white p-4 shadow">
             <div className="flex items-start justify-between gap-2">
-              <h2 className="font-semibold">{event.title}</h2>
+              <h2 className="font-semibold">
+                <Link
+                  to={`/events/${event.id}`}
+                  className="text-red-700 hover:underline"
+                >
+                  {event.title}
+                </Link>
+              </h2>
               <StatusBadge status={event.status} />
             </div>
 
@@ -89,9 +97,16 @@ export default function EventsPage() {
               <p className="mt-2 text-sm text-gray-700">{event.description}</p>
             )}
 
-            {event.status === 'pending' && (
-              <Can permission="events:approve">
-                <div className="mt-3 flex gap-2">
+            <div className="mt-3 flex flex-wrap items-center gap-2">
+              <Link
+                to={`/events/${event.id}`}
+                className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
+              >
+                View details
+              </Link>
+
+              {event.status === 'pending' && (
+                <Can permission="events:approve">
                   <button
                     onClick={() => setStatus(event.id, 'approved')}
                     className="rounded bg-green-600 px-3 py-1 text-sm text-white hover:bg-green-700"
@@ -104,9 +119,9 @@ export default function EventsPage() {
                   >
                     Reject
                   </button>
-                </div>
-              </Can>
-            )}
+                </Can>
+              )}
+            </div>
           </div>
         ))}
       </div>

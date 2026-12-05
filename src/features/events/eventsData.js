@@ -9,6 +9,7 @@ export const SEED_EVENTS = [
     status: 'approved',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
+    attendees: [],
   },
   {
     id: 'e2',
@@ -20,6 +21,7 @@ export const SEED_EVENTS = [
     status: 'pending',
     ownerId: 'secretary',
     ownerName: 'Sam Secretary',
+    attendees: [],
   },
   {
     id: 'e3',
@@ -31,5 +33,18 @@ export const SEED_EVENTS = [
     status: 'pending',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
+    attendees: [],
+  },
+  {
+    id: 'e4',
+    title: 'Community Clean-Up Drive',
+    date: '2026-11-20',
+    time: '08:00',
+    location: 'Barangay Plaza',
+    description: 'Joint clean-up with the barangay youth council.',
+    status: 'done',
+    ownerId: 'steering',
+    ownerName: 'Stan Steering',
+    attendees: ['m1', 'm2', 'm6'],
   },
 ]

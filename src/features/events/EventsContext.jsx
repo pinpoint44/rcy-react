@@ -14,18 +14,42 @@ export function EventsProvider({ children }) {
       status: 'pending',
       ownerId: user.id,
       ownerName: user.name,
+      attendees: [],
     }
     setEvents((prev) => [...prev, newEvent])
   }
 
   const setStatus = (id, status) => {
+    setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)))
+  }
+
+  // Replace the whole attendee list (used by "mark all" and "clear").
+  const setAttendees = (id, memberIds) => {
     setEvents((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, status } : e)),
+      prev.map((e) => (e.id === id ? { ...e, attendees: memberIds } : e)),
+    )
+  }
+
+  // Tick or untick one member.
+  const toggleAttendee = (id, memberId) => {
+    setEvents((prev) =>
+      prev.map((e) => {
+        if (e.id !== id) return e
+        const current = e.attendees ?? []
+        return {
+          ...e,
+          attendees: current.includes(memberId)
+            ? current.filter((m) => m !== memberId)
+            : [...current, memberId],
+        }
+      }),
     )
   }
 
   return (
-    <EventsContext.Provider value={{ events, addEvent, setStatus }}>
+    <EventsContext.Provider
+      value={{ events, addEvent, setStatus, setAttendees, toggleAttendee }}
+    >
       {children}
     </EventsContext.Provider>
   )

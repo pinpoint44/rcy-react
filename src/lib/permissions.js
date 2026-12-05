@@ -10,15 +10,15 @@ export const ROLE_LABELS = {
 export const PERMISSIONS = {
   admin: [
     'dashboard:view', 'events:view', 'projects:view', 'inventory:view',
-    'files:view', 'files:edit', 'members:view', 'members:edit', 'users:manage',
+    'files:view', 'files:edit', 'members:view', 'members:edit', 'users:manage','events:viewPending'
   ],
   president: [
     'dashboard:view', 'events:view', 'events:approve', 'projects:view',
-    'inventory:view', 'files:view', 'members:view', 'announcements:post',
+    'inventory:view', 'files:view', 'members:view', 'announcements:post', 'events:viewPending'
   ],
   vp: [
     'dashboard:view', 'events:view', 'projects:view', 'inventory:view',
-    'files:view', 'members:view', 'announcements:post',
+    'files:view', 'members:view', 'announcements:post', 'events:viewPending'
   ],
   secretary: [
     'dashboard:view', 'events:view', 'events:create', 'projects:view',

@@ -1,5 +1,115 @@
+import { useState } from 'react'
+import { format, parseISO } from 'date-fns'
+import { useAuth } from '../auth/AuthContext'
+import { useEvents, canSeeEvent } from './EventsContext'
+import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
+import StatusBadge from './StatusBadge'
+import EventForm from './EventForm'
+
+const FILTERS = ['all', 'pending', 'approved', 'rejected', 'done']
 
 export default function EventsPage() {
-  return <PageHeader title="Events" subtitle="Coming soon" />
+  const { user } = useAuth()
+  const { events, addEvent, setStatus } = useEvents()
+  const [showForm, setShowForm] = useState(false)
+  const [filter, setFilter] = useState('all')
+
+  const visible = events
+    .filter((e) => canSeeEvent(user, e))
+    .filter((e) => filter === 'all' || e.status === filter)
+    .sort((a, b) => a.date.localeCompare(b.date))
+
+  const handleCreate = (data) => {
+    addEvent(data, user)
+    setShowForm(false)
+  }
+
+  return (
+    <div>
+      <PageHeader
+        title="Events"
+        subtitle="Upcoming activities. New events need the President's approval."
+      />
+
+      <div className="space-y-4 px-6 pb-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex gap-1">
+            {FILTERS.map((f) => (
+              <button
+                key={f}
+                onClick={() => setFilter(f)}
+                className={`rounded px-3 py-1 text-sm capitalize ${
+                  filter === f
+                    ? 'bg-red-700 text-white'
+                    : 'bg-white shadow hover:bg-red-50'
+                }`}
+              >
+                {f}
+              </button>
+            ))}
+          </div>
+
+          <Can permission="events:create">
+            {!showForm && (
+              <button
+                onClick={() => setShowForm(true)}
+                className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
+              >
+                + New event
+              </button>
+            )}
+          </Can>
+        </div>
+
+        {showForm && (
+          <EventForm onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
+        )}
+
+        {visible.length === 0 && (
+          <p className="text-gray-500">No events to show.</p>
+        )}
+
+        {visible.map((event) => (
+          <div key={event.id} className="rounded bg-white p-4 shadow">
+            <div className="flex items-start justify-between gap-2">
+              <h2 className="font-semibold">{event.title}</h2>
+              <StatusBadge status={event.status} />
+            </div>
+
+            <p className="mt-1 text-sm text-gray-600">
+              {format(parseISO(event.date), 'MMM d, yyyy')} at{' '}
+              {format(parseISO(`${event.date}T${event.time}`), 'h:mm a')}
+              {' · '}
+              {event.location}
+            </p>
+            <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
+
+            {event.description && (
+              <p className="mt-2 text-sm text-gray-700">{event.description}</p>
+            )}
+
+            {event.status === 'pending' && (
+              <Can permission="events:approve">
+                <div className="mt-3 flex gap-2">
+                  <button
+                    onClick={() => setStatus(event.id, 'approved')}
+                    className="rounded bg-green-600 px-3 py-1 text-sm text-white hover:bg-green-700"
+                  >
+                    Approve
+                  </button>
+                  <button
+                    onClick={() => setStatus(event.id, 'rejected')}
+                    className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
+                  >
+                    Reject
+                  </button>
+                </div>
+              </Can>
+            )}
+          </div>
+        ))}
+      </div>
+    </div>
+  )
 }

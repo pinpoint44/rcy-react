@@ -14,41 +14,79 @@ export function EventsProvider({ children }) {
       status: 'pending',
       ownerId: user.id,
       ownerName: user.name,
-      attendees: [],
+      attendance: {},
     }
     setEvents((prev) => [...prev, newEvent])
+  }
+
+  // Edit details. Done events are locked. A rejected event that gets
+  // edited goes back to pending (it is being resubmitted).
+  const updateEvent = (id, data) => {
+    setEvents((prev) =>
+      prev.map((e) =>
+        e.id !== id || e.status === 'done'
+          ? e
+          : {
+              ...e,
+              ...data,
+              description: data.description ?? '',
+              status: e.status === 'rejected' ? 'pending' : e.status,
+            },
+      ),
+    )
   }
 
   const setStatus = (id, status) => {
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)))
   }
 
-  // Replace the whole attendee list (used by "mark all" and "clear").
-  const setAttendees = (id, memberIds) => {
+  // Attendance can only change while an event is approved (not done).
+  const editAttendance = (id, change) => {
     setEvents((prev) =>
-      prev.map((e) => (e.id === id ? { ...e, attendees: memberIds } : e)),
+      prev.map((e) =>
+        e.id === id && e.status === 'approved'
+          ? { ...e, attendance: change(e.attendance ?? {}) }
+          : e,
+      ),
     )
   }
 
-  // Tick or untick one member.
-  const toggleAttendee = (id, memberId) => {
-    setEvents((prev) =>
-      prev.map((e) => {
-        if (e.id !== id) return e
-        const current = e.attendees ?? []
-        return {
-          ...e,
-          attendees: current.includes(memberId)
-            ? current.filter((m) => m !== memberId)
-            : [...current, memberId],
-        }
-      }),
-    )
+  // status = 'present' | 'late' | 'excused' | null (null = absent)
+  const setMemberAttendance = (id, memberId, status) => {
+    editAttendance(id, (att) => {
+      const next = { ...att }
+      if (status) next[memberId] = status
+      else delete next[memberId]
+      return next
+    })
+  }
+
+  // Marks everyone in memberIds as present, but only if they have no status yet.
+  const markUnmarkedPresent = (id, memberIds) => {
+    editAttendance(id, (att) => {
+      const next = { ...att }
+      memberIds.forEach((m) => {
+        if (!next[m]) next[m] = 'present'
+      })
+      return next
+    })
+  }
+
+  const clearAttendance = (id) => {
+    editAttendance(id, () => ({}))
   }
 
   return (
     <EventsContext.Provider
-      value={{ events, addEvent, setStatus, setAttendees, toggleAttendee }}
+      value={{
+        events,
+        addEvent,
+        updateEvent,
+        setStatus,
+        setMemberAttendance,
+        markUnmarkedPresent,
+        clearAttendance,
+      }}
     >
       {children}
     </EventsContext.Provider>

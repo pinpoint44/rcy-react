@@ -5,15 +5,25 @@ import { useAuth } from '../auth/AuthContext'
 import { useMembers } from '../members/MembersContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useEvents, canSeeEvent } from './EventsContext'
+import { ATTENDANCE_OPTIONS } from './eventsData'
 import StatusBadge from './StatusBadge'
+import EventForm from './EventForm'
 
 export default function EventDetailPage() {
   const { id } = useParams()
   const { user } = useAuth()
   const { can } = usePermissions()
-  const { events, setStatus, setAttendees, toggleAttendee } = useEvents()
+  const {
+    events,
+    updateEvent,
+    setStatus,
+    setMemberAttendance,
+    markUnmarkedPresent,
+    clearAttendance,
+  } = useEvents()
   const { members } = useMembers()
   const [search, setSearch] = useState('')
+  const [editing, setEditing] = useState(false)
 
   const event = events.find((e) => e.id === id)
 
@@ -24,85 +34,147 @@ export default function EventDetailPage() {
         <p className="mt-2 text-gray-600">
           It may not exist, or you may not have access to it.
         </p>
-        <Link to="/events" className="mt-3 inline-block text-red-700 underline">
-          Back to events
-        </Link>
+        <Link
+  to="/events"
+  className="mt-3 inline-flex items-center gap-1 rounded bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
+>
+  <span aria-hidden="true">←</span> Back to events
+</Link>
       </div>
     )
   }
 
-  const attendees = event.attendees ?? []
-  const attendanceOpen = event.status === 'approved' || event.status === 'done'
-  const canEditAttendance = attendanceOpen && can('attendance:edit')
+  const attendance = event.attendance ?? {}
+  const isDone = event.status === 'done'
+  const attendanceVisible = event.status === 'approved' || isDone
+  const canEditAttendance = event.status === 'approved' && can('attendance:edit')
+  const canEditDetails = !isDone && can('events:edit')
 
   const activeMembers = members.filter((m) => m.status === 'active')
 
-  // Active members, plus inactive ones who were already marked present.
+  // Active members, plus inactive ones who already have a record.
   const roster = members
-    .filter((m) => m.status === 'active' || attendees.includes(m.id))
+    .filter((m) => m.status === 'active' || attendance[m.id])
     .filter((m) => {
       const q = search.trim().toLowerCase()
       return !q || m.name.toLowerCase().includes(q) || m.grade.toLowerCase().includes(q)
     })
     .sort((a, b) => a.name.localeCompare(b.name))
 
-  const markAllPresent = () => {
-    const merged = new Set([...attendees, ...activeMembers.map((m) => m.id)])
-    setAttendees(event.id, [...merged])
-  }
+  const countOf = (status) =>
+    Object.values(attendance).filter((s) => s === status).length
+  const present = countOf('present')
+  const late = countOf('late')
+  const excused = countOf('excused')
+  const absent = activeMembers.filter((m) => !attendance[m.id]).length
 
-  const clearAll = () => {
+  const handleClear = () => {
     if (window.confirm('Clear all attendance for this event?')) {
-      setAttendees(event.id, [])
+      clearAttendance(event.id)
     }
   }
 
-  const presentActive = activeMembers.filter((m) => attendees.includes(m.id)).length
-
   return (
     <div className="p-6">
-      <Link to="/events" className="text-sm text-red-700 underline">
-        ← Back to events
-      </Link>
+      <Link
+  to="/events"
+  className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm hover:border-red-700 hover:bg-red-50 hover:text-red-700"
+>
+  <span aria-hidden="true">←</span> Back to events
+</Link>
 
-      {/* Details */}
-      <div className="mt-3 rounded bg-white p-4 shadow">
-        <div className="flex items-start justify-between gap-2">
-          <h1 className="text-2xl font-bold">{event.title}</h1>
-          <StatusBadge status={event.status} />
+      {/* Details (or edit form) */}
+      {editing ? (
+        <div className="mt-3">
+          <EventForm
+            title={`Edit ${event.title}`}
+            submitLabel={event.status === 'rejected' ? 'Save and resubmit' : 'Save changes'}
+            initialValues={{
+              title: event.title,
+              date: event.date,
+              time: event.time,
+              location: event.location,
+              description: event.description ?? '',
+            }}
+            onSubmit={(data) => {
+              updateEvent(event.id, data)
+              setEditing(false)
+            }}
+            onCancel={() => setEditing(false)}
+          />
         </div>
+      ) : (
+        <div className="mt-3 rounded bg-white p-4 shadow">
+          <div className="flex items-start justify-between gap-2">
+            <h1 className="text-2xl font-bold">{event.title}</h1>
+            <StatusBadge status={event.status} />
+          </div>
 
-        <p className="mt-2 text-sm text-gray-600">
-          {format(parseISO(event.date), 'EEEE, MMM d, yyyy')} at{' '}
-          {format(parseISO(`${event.date}T${event.time}`), 'h:mm a')}
-          {' · '}
-          {event.location}
-        </p>
-        <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
+          <p className="mt-2 text-sm text-gray-600">
+            {format(parseISO(event.date), 'EEEE, MMM d, yyyy')} at{' '}
+            {format(parseISO(`${event.date}T${event.time}`), 'h:mm a')}
+            {' · '}
+            {event.location}
+          </p>
+          <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
 
-        {event.description && (
-          <p className="mt-3 text-sm text-gray-700">{event.description}</p>
-        )}
+          {event.description && (
+            <p className="mt-3 text-sm text-gray-700">{event.description}</p>
+          )}
 
-        {event.status === 'approved' && can('attendance:edit') && (
-          <button
-            onClick={() => setStatus(event.id, 'done')}
-            className="mt-4 rounded bg-gray-700 px-3 py-1 text-sm text-white hover:bg-gray-800"
-          >
-            Mark as done
-          </button>
-        )}
-      </div>
+          {event.status === 'rejected' && canEditDetails && (
+            <p className="mt-3 text-sm text-gray-600">
+              This event was rejected. Editing it will resubmit it for approval.
+            </p>
+          )}
+
+          <div className="mt-4 flex flex-wrap gap-2">
+            {canEditDetails && (
+              <button
+                onClick={() => setEditing(true)}
+                className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
+              >
+                {event.status === 'rejected' ? 'Edit and resubmit' : 'Edit event'}
+              </button>
+            )}
+
+            {event.status === 'approved' && can('attendance:edit') && (
+              <button
+                onClick={() => {
+                  if (
+                    window.confirm(
+                      'Mark this event as done? Attendance will be locked.',
+                    )
+                  ) {
+                    setStatus(event.id, 'done')
+                  }
+                }}
+                className="rounded bg-gray-700 px-3 py-1 text-sm text-white hover:bg-gray-800"
+              >
+                Mark as done
+              </button>
+            )}
+
+            {isDone && can('events:reopen') && (
+              <button
+                onClick={() => setStatus(event.id, 'approved')}
+                className="rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50"
+              >
+                Reopen event
+              </button>
+            )}
+          </div>
+        </div>
+      )}
 
       {/* Attendance */}
       <div className="mt-4 rounded bg-white p-4 shadow">
         <div className="flex flex-wrap items-start justify-between gap-2">
           <div>
             <h2 className="font-semibold">Attendance</h2>
-            {attendanceOpen && (
+            {attendanceVisible && (
               <p className="text-sm text-gray-500">
-                {attendees.length} present · {presentActive} of {activeMembers.length} active
-                members
+                {present} present · {late} late · {excused} excused · {absent} absent
               </p>
             )}
           </div>
@@ -110,14 +182,14 @@ export default function EventDetailPage() {
           {canEditAttendance && (
             <div className="flex gap-2">
               <button
-                onClick={markAllPresent}
+                onClick={() => markUnmarkedPresent(event.id, activeMembers.map((m) => m.id))}
                 className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
               >
-                Mark all present
+                Mark unmarked as present
               </button>
               <button
-                onClick={clearAll}
-                disabled={attendees.length === 0}
+                onClick={handleClear}
+                disabled={Object.keys(attendance).length === 0}
                 className="rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 Clear all
@@ -126,15 +198,22 @@ export default function EventDetailPage() {
           )}
         </div>
 
-        {!attendanceOpen && (
+        {!attendanceVisible && (
           <p className="mt-3 text-sm text-gray-500">
             Attendance opens once this event is approved.
           </p>
         )}
 
-        {attendanceOpen && (
+        {isDone && (
+          <p className="mt-3 rounded bg-gray-100 p-2 text-sm text-gray-700">
+            This event is done, so attendance is locked.
+            {can('events:reopen') && ' Reopen the event to make corrections.'}
+          </p>
+        )}
+
+        {attendanceVisible && (
           <>
-            {!canEditAttendance && (
+            {event.status === 'approved' && !canEditAttendance && (
               <p className="mt-2 text-xs text-gray-500">View only.</p>
             )}
 
@@ -150,38 +229,53 @@ export default function EventDetailPage() {
             ) : (
               <ul className="mt-3 divide-y divide-gray-100">
                 {roster.map((m) => {
-                  const present = attendees.includes(m.id)
+                  const current = attendance[m.id] ?? 'absent'
+                  const currentOption = ATTENDANCE_OPTIONS.find((o) => o.key === current)
+
                   return (
-                    <li key={m.id}>
-                      <label
-                        className={`flex items-center justify-between gap-3 py-2 ${
-                          canEditAttendance ? 'cursor-pointer' : ''
-                        }`}
-                      >
-                        <span className="flex items-center gap-3">
-                          <input
-                            type="checkbox"
-                            checked={present}
-                            disabled={!canEditAttendance}
-                            onChange={() => toggleAttendee(event.id, m.id)}
-                            className="h-4 w-4 accent-red-700"
-                          />
-                          <span className="text-sm font-medium">{m.name}</span>
-                          <span className="text-sm text-gray-500">{m.grade}</span>
-                          {m.status === 'inactive' && (
-                            <span className="rounded bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">
-                              Inactive
-                            </span>
-                          )}
+                    <li
+                      key={m.id}
+                      className="flex flex-wrap items-center justify-between gap-2 py-2"
+                    >
+                      <span className="flex flex-wrap items-center gap-2">
+                        <span className="text-sm font-medium">{m.name}</span>
+                        <span className="text-sm text-gray-500">{m.grade}</span>
+                        {m.status === 'inactive' && (
+                          <span className="rounded bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">
+                            Inactive
+                          </span>
+                        )}
+                      </span>
+
+                      {canEditAttendance ? (
+                        <span className="flex gap-1">
+                          {ATTENDANCE_OPTIONS.map((opt) => (
+                            <button
+                              key={opt.key}
+                              onClick={() =>
+                                setMemberAttendance(
+                                  event.id,
+                                  m.id,
+                                  opt.key === 'absent' ? null : opt.key,
+                                )
+                              }
+                              className={`rounded px-2 py-1 text-xs font-semibold ${
+                                current === opt.key
+                                  ? opt.active
+                                  : 'border border-gray-300 bg-white text-gray-600 hover:bg-gray-100'
+                              }`}
+                            >
+                              {opt.label}
+                            </button>
+                          ))}
                         </span>
+                      ) : (
                         <span
-                          className={`text-xs font-semibold ${
-                            present ? 'text-green-700' : 'text-gray-400'
-                          }`}
+                          className={`rounded px-2 py-0.5 text-xs font-semibold ${currentOption.badge}`}
                         >
-                          {present ? 'Present' : 'Absent'}
+                          {currentOption.label}
                         </span>
-                      </label>
+                      )}
                     </li>
                   )
                 })}

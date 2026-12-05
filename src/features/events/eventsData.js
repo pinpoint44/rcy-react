@@ -1,3 +1,10 @@
+export const ATTENDANCE_OPTIONS = [
+  { key: 'present', label: 'Present', active: 'bg-green-600 text-white', badge: 'bg-green-100 text-green-800' },
+  { key: 'late', label: 'Late', active: 'bg-yellow-500 text-white', badge: 'bg-yellow-100 text-yellow-800' },
+  { key: 'excused', label: 'Excused', active: 'bg-blue-600 text-white', badge: 'bg-blue-100 text-blue-800' },
+  { key: 'absent', label: 'Absent', active: 'bg-gray-600 text-white', badge: 'bg-gray-200 text-gray-700' },
+]
+
 export const SEED_EVENTS = [
   {
     id: 'e1',
@@ -9,7 +16,7 @@ export const SEED_EVENTS = [
     status: 'approved',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
-    attendees: [],
+    attendance: {},
   },
   {
     id: 'e2',
@@ -21,7 +28,7 @@ export const SEED_EVENTS = [
     status: 'pending',
     ownerId: 'secretary',
     ownerName: 'Sam Secretary',
-    attendees: [],
+    attendance: {},
   },
   {
     id: 'e3',
@@ -33,7 +40,7 @@ export const SEED_EVENTS = [
     status: 'pending',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
-    attendees: [],
+    attendance: {},
   },
   {
     id: 'e4',
@@ -45,6 +52,6 @@ export const SEED_EVENTS = [
     status: 'done',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
-    attendees: ['m1', 'm2', 'm6'],
+    attendance: { m1: 'present', m2: 'late', m6: 'excused' },
   },
 ]

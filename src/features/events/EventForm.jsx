@@ -10,6 +10,8 @@ const schema = z.object({
   description: z.string().optional(),
 })
 
+const DEFAULTS = { title: '', date: '', time: '', location: '', description: '' }
+
 function Field({ label, error, children }) {
   return (
     <label className="block">
@@ -22,7 +24,13 @@ function Field({ label, error, children }) {
 
 const inputClass = 'mt-1 w-full rounded border border-gray-300 px-3 py-2'
 
-export default function EventForm({ onSubmit, onCancel }) {
+export default function EventForm({
+  onSubmit,
+  onCancel,
+  initialValues = DEFAULTS,
+  title = 'New event',
+  submitLabel = 'Submit for approval',
+}) {
   const {
     register,
     handleSubmit,
@@ -30,12 +38,12 @@ export default function EventForm({ onSubmit, onCancel }) {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { title: '', date: '', time: '', location: '', description: '' },
+    defaultValues: initialValues,
   })
 
   const submit = (data) => {
     onSubmit(data)
-    reset()
+    reset(DEFAULTS)
   }
 
   return (
@@ -43,7 +51,7 @@ export default function EventForm({ onSubmit, onCancel }) {
       onSubmit={handleSubmit(submit)}
       className="space-y-3 rounded bg-white p-4 shadow"
     >
-      <h2 className="font-semibold">New event</h2>
+      <h2 className="font-semibold">{title}</h2>
 
       <Field label="Title" error={errors.title?.message}>
         <input className={inputClass} {...register('title')} />
@@ -71,7 +79,7 @@ export default function EventForm({ onSubmit, onCancel }) {
           type="submit"
           className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
         >
-          Submit for approval
+          {submitLabel}
         </button>
         <button
           type="button"

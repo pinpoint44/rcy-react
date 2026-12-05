@@ -9,10 +9,11 @@ export const ROLE_LABELS = {
 
 export const PERMISSIONS = {
   admin: [
-  'dashboard:view', 'events:view', 'events:viewPending', 'events:reopen',
-  'projects:view', 'projects:manage', 'projects:reopen', 'inventory:view',
-  'inventory:edit', 'inventory:manage', 'files:view', 'files:edit',
-  'members:view', 'members:edit', 'users:manage', 'announcements:manage',
+  'dashboard:view', 'dashboard:projects', 'events:view', 'events:viewPending',
+  'events:reopen', 'projects:view', 'projects:manage', 'projects:reopen',
+  'inventory:view', 'inventory:edit', 'inventory:manage', 'files:view',
+  'files:edit', 'members:view', 'members:edit', 'users:manage',
+  'announcements:manage',
 ],
   president: [
   'dashboard:view', 'dashboard:bags', 'dashboard:projects', 'events:view',
@@ -25,9 +26,10 @@ vp: [
   'announcements:post', 'events:viewPending',
 ],
 secretary: [
-  'dashboard:view', 'dashboard:bags', 'events:view', 'events:create', 'events:edit',
-  'projects:view', 'inventory:view', 'files:view', 'files:edit',
-  'members:view', 'members:edit', 'attendance:edit', 'announcements:post',
+  'dashboard:view', 'dashboard:bags', 'dashboard:projects', 'events:view',
+  'events:create', 'events:edit', 'projects:view', 'inventory:view',
+  'files:view', 'files:edit', 'members:view', 'members:edit',
+  'attendance:edit', 'announcements:post',
 ],
 logistics: [
   'dashboard:view', 'dashboard:bags', 'events:view', 'projects:view', 'inventory:view',

@@ -10,6 +10,7 @@ import { useProjects } from './ProjectsContext'
 import { PROJECT_STATUSES, TASK_STATUSES, isOverdue } from './projectsData'
 import ProjectForm from './ProjectForm'
 import ProjectProgress from './ProjectProgress'
+import ProjectReportSection from './ProjectReportSection'
 import TaskForm from './TaskForm'
 
 const fmt = (d) => format(parseISO(d), 'MMM d, yyyy')
@@ -67,6 +68,7 @@ export default function ProjectDetailPage() {
   const canDelete = can('projects:manage')
   const canReopen = locked && can('projects:reopen')
   const canPlanEvent = can('events:create') && !locked
+  const hasReport = Boolean(project.report)
 
   const status = PROJECT_STATUSES.find((s) => s.key === project.status)
   const team = project.memberIds
@@ -93,9 +95,10 @@ export default function ProjectDetailPage() {
   const allDone =
     project.tasks.length > 0 && project.tasks.every((t) => t.status === 'done')
 
-  // Completing locks the project, so ask first.
+  // Completing locks the project, so ask first. The report must exist.
   const requestStatus = (next) => {
     if (next === 'completed') {
+      if (!hasReport) return
       const open = project.tasks.filter((t) => t.status !== 'done').length
       const warning =
         open > 0 ? ` ${open} task${open === 1 ? ' is' : 's are'} not done yet.` : ''
@@ -149,8 +152,14 @@ export default function ProjectDetailPage() {
                 className="rounded border border-gray-300 px-2 py-1 text-sm"
               >
                 {PROJECT_STATUSES.map((s) => (
-                  <option key={s.key} value={s.key}>
-                    {s.label}
+                  <option
+                    key={s.key}
+                    value={s.key}
+                    disabled={s.key === 'completed' && !hasReport}
+                  >
+                    {s.key === 'completed' && !hasReport
+                      ? 'Completed (report required)'
+                      : s.label}
                   </option>
                 ))}
               </select>
@@ -183,15 +192,24 @@ export default function ProjectDetailPage() {
 
           {can('projects:edit') && allDone && !locked && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-green-200 bg-green-50 p-2">
-              <span className="text-sm text-green-800">
-                All tasks are done. Mark this project as completed?
-              </span>
-              <button
-                onClick={() => requestStatus('completed')}
-                className="rounded bg-green-600 px-2 py-1 text-xs text-white hover:bg-green-700"
-              >
-                Mark completed
-              </button>
+              {hasReport ? (
+                <>
+                  <span className="text-sm text-green-800">
+                    All tasks are done and the report is in. Mark this project as completed?
+                  </span>
+                  <button
+                    onClick={() => requestStatus('completed')}
+                    className="rounded bg-green-600 px-2 py-1 text-xs text-white hover:bg-green-700"
+                  >
+                    Mark completed
+                  </button>
+                </>
+              ) : (
+                <span className="text-sm text-green-800">
+                  All tasks are done. Write the post-project report below to complete this
+                  project.
+                </span>
+              )}
             </div>
           )}
 
@@ -227,8 +245,8 @@ export default function ProjectDetailPage() {
           {canDelete && confirmDelete && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3">
               <span className="text-sm text-red-800">
-                Delete {project.title} and all its tasks? Its linked events will be kept but
-                unlinked. This can't be undone.
+                Delete {project.title}, its tasks, and its report? Its linked events will be
+                kept but unlinked. This can't be undone.
               </span>
               <button
                 onClick={handleDelete}
@@ -518,6 +536,9 @@ export default function ProjectDetailPage() {
           })}
         </ul>
       </div>
+
+      {/* Post-project report */}
+      <ProjectReportSection project={project} canEdit={canEdit} />
     </div>
   )
 }

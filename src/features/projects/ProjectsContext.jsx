@@ -30,6 +30,7 @@ export function ProjectsProvider({ children }) {
         ownerId: user.id,
         ownerName: user.name,
         memberIds: [],
+        report: null,
         tasks: [],
       },
     ])
@@ -45,9 +46,18 @@ export function ProjectsProvider({ children }) {
       endDate: data.endDate,
     }))
 
-  const setProjectStatus = (id, status) => change(id, (p) => ({ ...p, status }))
+  // Returns false if blocked: the project is locked, or it is being
+  // completed without a post-project report.
+  const setProjectStatus = (id, status) => {
+    const target = projects.find((p) => p.id === id)
+    if (!target || target.status === 'completed') return false
+    if (status === 'completed' && !target.report) return false
+    change(id, (p) => ({ ...p, status }))
+    return true
+  }
 
   // Only a completed project can be reopened. It goes back to Active.
+  // The report is kept so it can be edited and the project completed again.
   const reopenProject = (id) =>
     setProjects((prev) =>
       prev.map((p) =>
@@ -57,6 +67,24 @@ export function ProjectsProvider({ children }) {
 
   const deleteProject = (id) =>
     setProjects((prev) => prev.filter((p) => p.id !== id))
+
+  // ---------- Report ----------
+
+  // Create or replace the post-project report.
+  const saveReport = (id, data, user) =>
+    change(id, (p) => ({
+      ...p,
+      report: {
+        summary: data.summary,
+        outcomes: data.outcomes,
+        participantCount: data.participantCount,
+        challenges: data.challenges ?? '',
+        lessons: data.lessons ?? '',
+        submittedById: user.id,
+        submittedByName: user.name,
+        updatedAt: new Date().toISOString(),
+      },
+    }))
 
   // ---------- Team ----------
 
@@ -127,6 +155,7 @@ export function ProjectsProvider({ children }) {
         setProjectStatus,
         reopenProject,
         deleteProject,
+        saveReport,
         addMember,
         removeMember,
         addTask,

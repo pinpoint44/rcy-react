@@ -36,6 +36,7 @@ export const SEED_PROJECTS = [
     ownerId: 'steering',
     ownerName: 'Stan Steering',
     memberIds: ['m1', 'm2', 'm3'],
+    report: null,
     tasks: [
       { id: 't1', title: 'Design posters', assigneeId: 'm1', dueDate: '2026-12-01', status: 'in_progress' },
       { id: 't2', title: 'Coordinate with the local chapter', assigneeId: 'm3', dueDate: '2026-12-10', status: 'todo' },
@@ -53,6 +54,7 @@ export const SEED_PROJECTS = [
     ownerId: 'steering',
     ownerName: 'Stan Steering',
     memberIds: ['m4', 'm5'],
+    report: null,
     tasks: [
       { id: 't5', title: 'Reserve the school gym', assigneeId: 'm5', dueDate: '2026-12-08', status: 'todo' },
       { id: 't6', title: 'Prepare training slides', assigneeId: null, dueDate: '', status: 'todo' },
@@ -68,6 +70,18 @@ export const SEED_PROJECTS = [
     ownerId: 'steering',
     ownerName: 'Stan Steering',
     memberIds: ['m1', 'm2', 'm6'],
+    report: {
+      summary:
+        'A month-long clean-up of the school grounds, capped by a joint clean-up of the barangay plaza with the youth council.',
+      outcomes:
+        'Cleared the east school grounds and the plaza, and filled about 40 sacks of waste. Volunteers also set up segregation bins at the plaza.',
+      participantCount: 28,
+      challenges: 'There were not enough gloves for all volunteers on the plaza day.',
+      lessons: 'Request supplies from Logistics at least a week ahead, and confirm the count the day before.',
+      submittedById: 'steering',
+      submittedByName: 'Stan Steering',
+      updatedAt: '2026-11-21T09:00:00.000Z',
+    },
     tasks: [
       { id: 't7', title: 'Recruit volunteers', assigneeId: 'm1', dueDate: '2026-11-01', status: 'done' },
       { id: 't8', title: 'Borrow cleaning supplies', assigneeId: 'm6', dueDate: '2026-11-10', status: 'done' },

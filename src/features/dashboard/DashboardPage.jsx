@@ -2,7 +2,7 @@ import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useEvents } from '../events/EventsContext'
 import { useInventory } from '../inventory/InventoryContext'
-import { SEED_MEMBERS } from '../members/membersData'
+import { useMembers } from '../members/MembersContext'
 import { PERMISSIONS, ROLE_LABELS } from '../../lib/permissions'
 import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
@@ -11,16 +11,16 @@ export default function DashboardPage() {
   const { user } = useAuth()
   const { events } = useEvents()
   const { items, loans, bags, isLowStock } = useInventory()
+  const { members } = useMembers()
 
   const pendingCount = events.filter((e) => e.status === 'pending').length
   const loansOut = loans.filter((l) => !l.returnedAt).length
   const lowStockCount = items.filter(isLowStock).length
 
-  // Bags with their holder's name and how many items are inside.
   const bagRows = bags.map((bag) => ({
     id: bag.id,
     name: bag.name,
-    holder: SEED_MEMBERS.find((m) => m.id === bag.assignedTo) ?? null,
+    holder: members.find((m) => m.id === bag.assignedTo) ?? null,
     units: bag.contents.reduce((sum, c) => sum + c.quantity, 0),
   }))
   const assignedCount = bagRows.filter((b) => b.holder).length

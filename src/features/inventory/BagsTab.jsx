@@ -1,7 +1,7 @@
 import { usePermissions } from '../../hooks/usePermissions'
 import { useState } from 'react'
 import { useInventory } from './InventoryContext'
-import { SEED_MEMBERS } from '../members/membersData'
+import { useMembers } from '../members/MembersContext'
 import Can from '../../components/Can'
 import BagForm from './BagForm'
 import AddToBagForm from './AddToBagForm'
@@ -48,6 +48,7 @@ function BagLine({ line, itemName, onRemove }) {
 function BagCard({ bag }) {
   const { items, bags, getAvailable, updateBag, deleteBag, assignBag, addToBag, removeFromBag } =
     useInventory()
+    const { members } = useMembers()
     const { can } = usePermissions()
     // If this member already holds a different bag, return that bag.
     const bagHeldBy = (memberId) =>
@@ -57,7 +58,7 @@ function BagCard({ bag }) {
   const [adding, setAdding] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
-  const assignee = SEED_MEMBERS.find((m) => m.id === bag.assignedTo)
+  const assignee = members.find((m) => m.id === bag.assignedTo)
   const totalUnits = bag.contents.reduce((sum, c) => sum + c.quantity, 0)
 
   const options = items
@@ -101,7 +102,7 @@ function BagCard({ bag }) {
         className="rounded border border-gray-300 px-2 py-1"
         >
         <option value="">Unassigned</option>
-        {SEED_MEMBERS.map((m) => {
+        {members.filter((m) => m.status === 'active').map((m) => {
             const other = bagHeldBy(m.id)
             return (
             <option key={m.id} value={m.id} disabled={Boolean(other)}>

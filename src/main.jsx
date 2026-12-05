@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter } from 'react-router-dom'
 import { AuthProvider } from './features/auth/AuthContext'
 import { MembersProvider } from './features/members/MembersContext'
+import { AnnouncementsProvider } from './features/announcements/AnnouncementsContext'
 import { EventsProvider } from './features/events/EventsContext'
 import { InventoryProvider } from './features/inventory/InventoryContext'
 import App from './App'
@@ -13,11 +14,13 @@ createRoot(document.getElementById('root')).render(
     <BrowserRouter>
       <AuthProvider>
         <MembersProvider>
-          <EventsProvider>
-            <InventoryProvider>
-              <App />
-            </InventoryProvider>
-          </EventsProvider>
+          <AnnouncementsProvider>
+            <EventsProvider>
+              <InventoryProvider>
+                <App />
+              </InventoryProvider>
+            </EventsProvider>
+          </AnnouncementsProvider>
         </MembersProvider>
       </AuthProvider>
     </BrowserRouter>

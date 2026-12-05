@@ -12,6 +12,7 @@ export const PERMISSIONS = {
   'dashboard:view', 'events:view', 'events:viewPending', 'events:reopen',
   'projects:view', 'inventory:view', 'inventory:edit', 'inventory:manage',
   'files:view', 'files:edit', 'members:view', 'members:edit', 'users:manage',
+  'announcements:manage',
 ],
   president: [
   'dashboard:view', 'dashboard:bags', 'events:view', 'events:approve', 'projects:view',

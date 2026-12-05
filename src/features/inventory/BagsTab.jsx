@@ -46,9 +46,12 @@ function BagLine({ line, itemName, onRemove }) {
 }
 
 function BagCard({ bag }) {
-  const { items, getAvailable, updateBag, deleteBag, assignBag, addToBag, removeFromBag } =
+  const { items, bags, getAvailable, updateBag, deleteBag, assignBag, addToBag, removeFromBag } =
     useInventory()
     const { can } = usePermissions()
+    // If this member already holds a different bag, return that bag.
+    const bagHeldBy = (memberId) =>
+  bags.find((b) => b.assignedTo === memberId && b.id !== bag.id)
 
   const [editing, setEditing] = useState(false)
   const [adding, setAdding] = useState(false)
@@ -92,18 +95,21 @@ function BagCard({ bag }) {
       <div className="mt-3 text-sm">
         <span className="text-gray-500">Assigned to: </span>
         <Can permission="inventory:edit">
-          <select
-            value={bag.assignedTo ?? ''}
-            onChange={(e) => assignBag(bag.id, e.target.value)}
-            className="rounded border border-gray-300 px-2 py-1"
-          >
-            <option value="">Unassigned</option>
-            {SEED_MEMBERS.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.name} ({m.grade})
-              </option>
-            ))}
-          </select>
+        <select
+        value={bag.assignedTo ?? ''}
+        onChange={(e) => assignBag(bag.id, e.target.value)}
+        className="rounded border border-gray-300 px-2 py-1"
+        >
+        <option value="">Unassigned</option>
+        {SEED_MEMBERS.map((m) => {
+            const other = bagHeldBy(m.id)
+            return (
+            <option key={m.id} value={m.id} disabled={Boolean(other)}>
+                {m.name} ({m.grade}){other ? ` — has ${other.name}` : ''}
+            </option>
+            )
+        })}
+        </select>
         </Can>
         <Can permission="inventory:view">
           {!can('inventory:edit') && (

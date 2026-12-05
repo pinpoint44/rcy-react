@@ -110,10 +110,19 @@ export function InventoryProvider({ children }) {
     return true
   }
 
+  // Returns false if that member already holds a different bag.
   const assignBag = (id, memberId) => {
-    setBags((prev) =>
-      prev.map((b) => (b.id === id ? { ...b, assignedTo: memberId || null } : b)),
+  if (memberId) {
+    const alreadyHolding = bags.find(
+      (b) => b.assignedTo === memberId && b.id !== id,
     )
+    if (alreadyHolding) return false
+  }
+
+  setBags((prev) =>
+    prev.map((b) => (b.id === id ? { ...b, assignedTo: memberId || null } : b)),
+  )
+  return true
   }
 
   // Returns false if there isn't enough in the storeroom.

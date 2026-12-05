@@ -1,8 +1,11 @@
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
+import { useAuth } from '../auth/AuthContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useMembers } from '../members/MembersContext'
+import { useEvents, canSeeEvent } from '../events/EventsContext'
+import StatusBadge from '../events/StatusBadge'
 import { useProjects } from './ProjectsContext'
 import { PROJECT_STATUSES, TASK_STATUSES, isOverdue } from './projectsData'
 import ProjectForm from './ProjectForm'
@@ -17,11 +20,13 @@ const backButtonClass =
 export default function ProjectDetailPage() {
   const { id } = useParams()
   const navigate = useNavigate()
+  const { user } = useAuth()
   const { can } = usePermissions()
   const {
     projects,
     updateProject,
     setProjectStatus,
+    reopenProject,
     deleteProject,
     addMember,
     removeMember,
@@ -31,6 +36,7 @@ export default function ProjectDetailPage() {
     deleteTask,
   } = useProjects()
   const { members } = useMembers()
+  const { events, unlinkProject } = useEvents()
 
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
@@ -56,8 +62,11 @@ export default function ProjectDetailPage() {
     )
   }
 
-  const canEdit = can('projects:edit')
+  const locked = project.status === 'completed'
+  const canEdit = can('projects:edit') && !locked
   const canDelete = can('projects:manage')
+  const canReopen = locked && can('projects:reopen')
+  const canPlanEvent = can('events:create') && !locked
 
   const status = PROJECT_STATUSES.find((s) => s.key === project.status)
   const team = project.memberIds
@@ -67,6 +76,11 @@ export default function ProjectDetailPage() {
     (m) => m.status === 'active' && !project.memberIds.includes(m.id),
   )
   const nameOf = (mid) => members.find((m) => m.id === mid)?.name ?? null
+
+  // Only events this person is allowed to see (pending ones can be hidden).
+  const linkedEvents = events
+    .filter((e) => e.projectId === project.id && canSeeEvent(user, e))
+    .sort((a, b) => a.date.localeCompare(b.date))
 
   const sortedTasks = [...project.tasks].sort((a, b) => {
     if ((a.status === 'done') !== (b.status === 'done')) return a.status === 'done' ? 1 : -1
@@ -78,6 +92,25 @@ export default function ProjectDetailPage() {
 
   const allDone =
     project.tasks.length > 0 && project.tasks.every((t) => t.status === 'done')
+
+  // Completing locks the project, so ask first.
+  const requestStatus = (next) => {
+    if (next === 'completed') {
+      const open = project.tasks.filter((t) => t.status !== 'done').length
+      const warning =
+        open > 0 ? ` ${open} task${open === 1 ? ' is' : 's are'} not done yet.` : ''
+      if (!window.confirm(`Mark this project as completed? It will be locked.${warning}`)) {
+        return
+      }
+    }
+    setProjectStatus(project.id, next)
+  }
+
+  const handleDelete = () => {
+    deleteProject(project.id)
+    unlinkProject(project.id)
+    navigate('/projects')
+  }
 
   return (
     <div className="p-6">
@@ -112,7 +145,7 @@ export default function ProjectDetailPage() {
             {canEdit ? (
               <select
                 value={project.status}
-                onChange={(e) => setProjectStatus(project.id, e.target.value)}
+                onChange={(e) => requestStatus(e.target.value)}
                 className="rounded border border-gray-300 px-2 py-1 text-sm"
               >
                 {PROJECT_STATUSES.map((s) => (
@@ -141,13 +174,20 @@ export default function ProjectDetailPage() {
             <ProjectProgress project={project} />
           </div>
 
-          {canEdit && allDone && project.status !== 'completed' && (
+          {locked && (
+            <p className="mt-3 rounded bg-gray-100 p-2 text-sm text-gray-700">
+              This project is completed, so it is locked.
+              {canReopen && ' Reopen it to make changes.'}
+            </p>
+          )}
+
+          {can('projects:edit') && allDone && !locked && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-green-200 bg-green-50 p-2">
               <span className="text-sm text-green-800">
                 All tasks are done. Mark this project as completed?
               </span>
               <button
-                onClick={() => setProjectStatus(project.id, 'completed')}
+                onClick={() => requestStatus('completed')}
                 className="rounded bg-green-600 px-2 py-1 text-xs text-white hover:bg-green-700"
               >
                 Mark completed
@@ -165,6 +205,15 @@ export default function ProjectDetailPage() {
               </button>
             )}
 
+            {canReopen && (
+              <button
+                onClick={() => reopenProject(project.id)}
+                className="rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50"
+              >
+                Reopen project
+              </button>
+            )}
+
             {canDelete && !confirmDelete && (
               <button
                 onClick={() => setConfirmDelete(true)}
@@ -178,13 +227,11 @@ export default function ProjectDetailPage() {
           {canDelete && confirmDelete && (
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3">
               <span className="text-sm text-red-800">
-                Delete {project.title} and all its tasks? This can't be undone.
+                Delete {project.title} and all its tasks? Its linked events will be kept but
+                unlinked. This can't be undone.
               </span>
               <button
-                onClick={() => {
-                  deleteProject(project.id)
-                  navigate('/projects')
-                }}
+                onClick={handleDelete}
                 className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
               >
                 Yes, delete
@@ -199,6 +246,47 @@ export default function ProjectDetailPage() {
           )}
         </div>
       )}
+
+      {/* Linked events */}
+      <div className="mt-4 rounded bg-white p-4 shadow">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <h2 className="font-semibold">Linked events ({linkedEvents.length})</h2>
+          {canPlanEvent && (
+            <Link
+              to={`/events?project=${project.id}`}
+              className="rounded bg-red-700 px-3 py-1 text-sm text-white hover:bg-red-800"
+            >
+              + Plan an event
+            </Link>
+          )}
+        </div>
+
+        {linkedEvents.length === 0 ? (
+          <p className="mt-2 text-sm text-gray-500">No events linked to this project yet.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-gray-100">
+            {linkedEvents.map((e) => (
+              <li
+                key={e.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-2"
+              >
+                <span>
+                  <Link
+                    to={`/events/${e.id}`}
+                    className="text-sm font-medium text-red-700 hover:underline"
+                  >
+                    {e.title}
+                  </Link>
+                  <span className="ml-2 text-sm text-gray-500">
+                    {format(parseISO(e.date), 'MMM d, yyyy')} · {e.location}
+                  </span>
+                </span>
+                <StatusBadge status={e.status} />
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
 
       {/* Team */}
       <div className="mt-4 rounded bg-white p-4 shadow">
@@ -290,7 +378,7 @@ export default function ProjectDetailPage() {
           )}
         </div>
 
-        {showTaskForm && (
+        {showTaskForm && canEdit && (
           <div className="mt-3">
             <TaskForm
               teamMembers={team}
@@ -309,7 +397,7 @@ export default function ProjectDetailPage() {
 
         <ul className="mt-3 space-y-3">
           {sortedTasks.map((task) => {
-            if (editingTaskId === task.id) {
+            if (editingTaskId === task.id && canEdit) {
               return (
                 <li key={task.id}>
                   <TaskForm
@@ -332,7 +420,8 @@ export default function ProjectDetailPage() {
             }
 
             const taskStatus = TASK_STATUSES.find((s) => s.key === task.status)
-            const overdue = isOverdue(task)
+            // Locked projects don't show overdue flags: nothing can be fixed anyway.
+            const overdue = !locked && isOverdue(task)
             const assignee = nameOf(task.assigneeId)
 
             return (

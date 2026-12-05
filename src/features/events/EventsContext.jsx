@@ -11,6 +11,7 @@ export function EventsProvider({ children }) {
     const newEvent = {
       id: crypto.randomUUID(),
       ...data,
+      projectId: data.projectId || null,
       status: 'pending',
       ownerId: user.id,
       ownerName: user.name,
@@ -30,6 +31,7 @@ export function EventsProvider({ children }) {
               ...e,
               ...data,
               description: data.description ?? '',
+              projectId: data.projectId || null,
               status: e.status === 'rejected' ? 'pending' : e.status,
             },
       ),
@@ -38,6 +40,13 @@ export function EventsProvider({ children }) {
 
   const setStatus = (id, status) => {
     setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)))
+  }
+
+  // Used when a project is deleted: its events stay, but lose the link.
+  const unlinkProject = (projectId) => {
+    setEvents((prev) =>
+      prev.map((e) => (e.projectId === projectId ? { ...e, projectId: null } : e)),
+    )
   }
 
   // Attendance can only change while an event is approved (not done).
@@ -83,6 +92,7 @@ export function EventsProvider({ children }) {
         addEvent,
         updateEvent,
         setStatus,
+        unlinkProject,
         setMemberAttendance,
         markUnmarkedPresent,
         clearAttendance,

@@ -3,11 +3,15 @@ import { Link, useParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
 import { useMembers } from '../members/MembersContext'
+import { useProjects } from '../projects/ProjectsContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useEvents, canSeeEvent } from './EventsContext'
 import { ATTENDANCE_OPTIONS } from './eventsData'
 import StatusBadge from './StatusBadge'
 import EventForm from './EventForm'
+
+const backButtonClass =
+  'inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm hover:border-red-700 hover:bg-red-50 hover:text-red-700'
 
 export default function EventDetailPage() {
   const { id } = useParams()
@@ -22,6 +26,7 @@ export default function EventDetailPage() {
     clearAttendance,
   } = useEvents()
   const { members } = useMembers()
+  const { projects } = useProjects()
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(false)
 
@@ -35,14 +40,25 @@ export default function EventDetailPage() {
           It may not exist, or you may not have access to it.
         </p>
         <Link
-  to="/events"
-  className="mt-3 inline-flex items-center gap-1 rounded bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
->
-  <span aria-hidden="true">←</span> Back to events
-</Link>
+          to="/events"
+          className="mt-3 inline-flex items-center gap-1 rounded bg-red-700 px-4 py-2 text-sm font-medium text-white hover:bg-red-800"
+        >
+          <span aria-hidden="true">←</span> Back to events
+        </Link>
       </div>
     )
   }
+
+  const linkedProject = projects.find((p) => p.id === event.projectId)
+
+  // Completed projects are locked, so they can't be newly linked.
+  // Keep the current one in the list so editing doesn't silently drop it.
+  const projectOptions = projects
+    .filter((p) => p.status !== 'completed' || p.id === event.projectId)
+    .map((p) => ({
+      id: p.id,
+      title: p.status === 'completed' ? `${p.title} (completed)` : p.title,
+    }))
 
   const attendance = event.attendance ?? {}
   const isDone = event.status === 'done'
@@ -76,12 +92,9 @@ export default function EventDetailPage() {
 
   return (
     <div className="p-6">
-      <Link
-  to="/events"
-  className="inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm hover:border-red-700 hover:bg-red-50 hover:text-red-700"
->
-  <span aria-hidden="true">←</span> Back to events
-</Link>
+      <Link to="/events" className={backButtonClass}>
+        <span aria-hidden="true">←</span> Back to events
+      </Link>
 
       {/* Details (or edit form) */}
       {editing ? (
@@ -89,12 +102,14 @@ export default function EventDetailPage() {
           <EventForm
             title={`Edit ${event.title}`}
             submitLabel={event.status === 'rejected' ? 'Save and resubmit' : 'Save changes'}
+            projectOptions={projectOptions}
             initialValues={{
               title: event.title,
               date: event.date,
               time: event.time,
               location: event.location,
               description: event.description ?? '',
+              projectId: linkedProject ? event.projectId : '',
             }}
             onSubmit={(data) => {
               updateEvent(event.id, data)
@@ -117,6 +132,17 @@ export default function EventDetailPage() {
             {event.location}
           </p>
           <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
+          {linkedProject && (
+            <p className="text-sm text-gray-500">
+              Project:{' '}
+              <Link
+                to={`/projects/${linkedProject.id}`}
+                className="text-red-700 hover:underline"
+              >
+                {linkedProject.title}
+              </Link>
+            </p>
+          )}
 
           {event.description && (
             <p className="mt-3 text-sm text-gray-700">{event.description}</p>

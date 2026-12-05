@@ -16,6 +16,7 @@ export const SEED_EVENTS = [
     status: 'approved',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
+    projectId: 'p2',
     attendance: {},
   },
   {
@@ -28,6 +29,7 @@ export const SEED_EVENTS = [
     status: 'pending',
     ownerId: 'secretary',
     ownerName: 'Sam Secretary',
+    projectId: 'p1',
     attendance: {},
   },
   {
@@ -40,6 +42,7 @@ export const SEED_EVENTS = [
     status: 'pending',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
+    projectId: null,
     attendance: {},
   },
   {
@@ -52,6 +55,7 @@ export const SEED_EVENTS = [
     status: 'done',
     ownerId: 'steering',
     ownerName: 'Stan Steering',
+    projectId: 'p3',
     attendance: { m1: 'present', m2: 'late', m6: 'excused' },
   },
 ]

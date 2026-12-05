@@ -6,9 +6,12 @@ const ProjectsContext = createContext(null)
 export function ProjectsProvider({ children }) {
   const [projects, setProjects] = useState(SEED_PROJECTS)
 
-  // Apply a change to one project.
+  // Apply a change to one project. Completed projects are locked,
+  // so nothing changes unless the project is reopened first.
   const change = (id, fn) =>
-    setProjects((prev) => prev.map((p) => (p.id === id ? fn(p) : p)))
+    setProjects((prev) =>
+      prev.map((p) => (p.id === id && p.status !== 'completed' ? fn(p) : p)),
+    )
 
   // ---------- Projects ----------
 
@@ -43,6 +46,14 @@ export function ProjectsProvider({ children }) {
     }))
 
   const setProjectStatus = (id, status) => change(id, (p) => ({ ...p, status }))
+
+  // Only a completed project can be reopened. It goes back to Active.
+  const reopenProject = (id) =>
+    setProjects((prev) =>
+      prev.map((p) =>
+        p.id === id && p.status === 'completed' ? { ...p, status: 'active' } : p,
+      ),
+    )
 
   const deleteProject = (id) =>
     setProjects((prev) => prev.filter((p) => p.id !== id))
@@ -114,6 +125,7 @@ export function ProjectsProvider({ children }) {
         addProject,
         updateProject,
         setProjectStatus,
+        reopenProject,
         deleteProject,
         addMember,
         removeMember,

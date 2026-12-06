@@ -1,3 +1,4 @@
+import { useCanDecideEvents } from '../events/useCanDecideEvents'
 import { Link } from 'react-router-dom'
 import { useAuth } from '../auth/AuthContext'
 import { useEvents } from '../events/EventsContext'
@@ -24,6 +25,7 @@ function Stat({ label, value, alert = false }) {
 export default function DashboardPage() {
   const { user } = useAuth()
   const { events } = useEvents()
+    const { canDecide } = useCanDecideEvents()
   const { items, loans, bags, isLowStock } = useInventory()
   const { members } = useMembers()
   const { projects } = useProjects()
@@ -58,7 +60,7 @@ export default function DashboardPage() {
       <div className="space-y-4 px-6 pb-6">
         <AnnouncementsFeed />
 
-        <Can permission="events:approve">
+                {canDecide && (
           <div className="rounded bg-white p-4 shadow">
             <h2 className="font-semibold">Events waiting for approval</h2>
             <p className="mt-1 text-2xl font-bold text-red-700">{pendingCount}</p>
@@ -66,7 +68,7 @@ export default function DashboardPage() {
               Review events
             </Link>
           </div>
-        </Can>
+        )}
 
         <Can permission="dashboard:projects">
           <div className="rounded bg-white p-4 shadow">

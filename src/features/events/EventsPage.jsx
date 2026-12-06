@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
 import { useEvents, canSeeEvent } from './EventsContext'
+import { useCanDecideEvents } from './useCanDecideEvents'
 import { isAutoLocked, isPastLockDate } from './eventRules'
 import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
@@ -15,6 +16,7 @@ const FILTERS = ['all', 'pending', 'approved', 'rejected', 'done']
 export default function EventsPage() {
   const { user } = useAuth()
   const { events, loading, error, addEvent, setStatus } = useEvents()
+  const { canDecide, waitingOnPresident } = useCanDecideEvents()
   const [showForm, setShowForm] = useState(false)
   const [filter, setFilter] = useState('all')
 
@@ -22,6 +24,8 @@ export default function EventsPage() {
     .filter((e) => canSeeEvent(user, e))
     .filter((e) => filter === 'all' || e.status === filter)
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
+
+  const hasPending = visible.some((e) => e.status === 'pending')
 
   return (
     <div>
@@ -34,6 +38,12 @@ export default function EventsPage() {
         {error && (
           <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
             {error}
+          </div>
+        )}
+
+        {waitingOnPresident && hasPending && (
+          <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
+            Only the President can approve or reject events while their account is active.
           </div>
         )}
 
@@ -132,12 +142,12 @@ export default function EventsPage() {
                   View details
                 </Link>
 
-                {event.status === 'pending' && (
-                  <Can permission="events:approve">
+                {event.status === 'pending' && canDecide && (
+                  <>
                     <button
                       onClick={() => setStatus(event.id, 'approved')}
                       disabled={pastDue}
-                      title={pastDue ? "The date has passed. Edit it first, or reject." : ''}
+                      title={pastDue ? 'The date has passed. Edit it first, or reject.' : ''}
                       className="rounded bg-green-600 px-3 py-1 text-sm text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40"
                     >
                       Approve
@@ -148,7 +158,7 @@ export default function EventsPage() {
                     >
                       Reject
                     </button>
-                  </Can>
+                  </>
                 )}
               </div>
             </div>

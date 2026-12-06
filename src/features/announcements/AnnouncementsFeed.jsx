@@ -11,7 +11,7 @@ const PREVIEW_COUNT = 5
 export default function AnnouncementsFeed() {
   const { user } = useAuth()
   const { can } = usePermissions()
-  const { announcements, addAnnouncement, removeAnnouncement, togglePin } =
+  const { announcements, loading, error, addAnnouncement, removeAnnouncement, togglePin } =
     useAnnouncements()
 
   const [showForm, setShowForm] = useState(false)
@@ -42,19 +42,25 @@ export default function AnnouncementsFeed() {
         )}
       </div>
 
+      {error && (
+        <div className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+
       {showForm && (
         <div className="mt-3">
           <AnnouncementForm
-            onSubmit={(data) => {
-              addAnnouncement(data, user)
-              setShowForm(false)
+            onSubmit={async (data) => {
+              if (await addAnnouncement(data)) setShowForm(false)
             }}
             onCancel={() => setShowForm(false)}
           />
         </div>
       )}
 
-      {sorted.length === 0 && (
+      {loading && <p className="mt-3 text-sm text-gray-500">Loading announcements…</p>}
+      {!loading && sorted.length === 0 && (
         <p className="mt-3 text-sm text-gray-500">No announcements yet.</p>
       )}
 
@@ -91,7 +97,7 @@ export default function AnnouncementsFeed() {
               {mine && confirmDeleteId !== a.id && (
                 <div className="mt-2 flex gap-2">
                   <button
-                    onClick={() => togglePin(a.id, user)}
+                    onClick={() => togglePin(a.id)}
                     className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100"
                   >
                     {a.pinned ? 'Unpin' : 'Pin'}
@@ -111,8 +117,8 @@ export default function AnnouncementsFeed() {
                     Delete this announcement? This can't be undone.
                   </span>
                   <button
-                    onClick={() => {
-                      removeAnnouncement(a.id, user)
+                    onClick={async () => {
+                      await removeAnnouncement(a.id)
                       setConfirmDeleteId(null)
                     }}
                     className="rounded bg-red-600 px-2 py-1 text-xs text-white hover:bg-red-700"

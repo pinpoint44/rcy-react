@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -5,10 +6,12 @@ import { z } from 'zod'
 const schema = z.object({
   title: z
     .string()
+    .trim()
     .min(3, 'Title must be at least 3 characters')
     .max(100, 'Keep the title under 100 characters'),
   body: z
     .string()
+    .trim()
     .min(5, 'Write a short message')
     .max(1000, 'Keep it under 1000 characters'),
   pinned: z.boolean(),
@@ -17,19 +20,21 @@ const schema = z.object({
 const inputClass = 'mt-1 w-full rounded border border-gray-300 px-3 py-2'
 
 export default function AnnouncementForm({ onSubmit, onCancel }) {
+  const [submitting, setSubmitting] = useState(false)
+
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: { title: '', body: '', pinned: false },
   })
 
-  const submit = (data) => {
-    onSubmit(data)
-    reset()
+  const submit = async (data) => {
+    setSubmitting(true)
+    await onSubmit(data)
+    setSubmitting(false)
   }
 
   return (
@@ -63,9 +68,10 @@ export default function AnnouncementForm({ onSubmit, onCancel }) {
       <div className="flex gap-2">
         <button
           type="submit"
-          className="rounded bg-red-700 px-4 py-2 text-sm text-white hover:bg-red-800"
+          disabled={submitting}
+          className="rounded bg-red-700 px-4 py-2 text-sm text-white hover:bg-red-800 disabled:opacity-60"
         >
-          Post
+          {submitting ? 'Posting…' : 'Post'}
         </button>
         <button
           type="button"

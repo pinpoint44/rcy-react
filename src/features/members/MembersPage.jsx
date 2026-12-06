@@ -9,7 +9,7 @@ import MemberForm from './MemberForm'
 const FILTERS = ['active', 'inactive', 'all']
 
 export default function MembersPage() {
-  const { members, addMember, updateMember, setActive } = useMembers()
+  const { members, loading, error, addMember, updateMember, setActive } = useMembers()
   const { bags } = useInventory()
 
   const [filter, setFilter] = useState('active')
@@ -35,6 +35,12 @@ export default function MembersPage() {
       />
 
       <div className="space-y-4 px-6 pb-6">
+        {error && (
+          <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {error}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <div className="flex gap-1">
@@ -72,15 +78,17 @@ export default function MembersPage() {
 
         {showForm && (
           <MemberForm
-            onSubmit={(data) => {
-              addMember(data)
-              setShowForm(false)
+            onSubmit={async (data) => {
+              if (await addMember(data)) setShowForm(false)
             }}
             onCancel={() => setShowForm(false)}
           />
         )}
 
-        {visible.length === 0 && <p className="text-gray-500">No members to show.</p>}
+        {loading && <p className="text-gray-500">Loading members…</p>}
+        {!loading && visible.length === 0 && (
+          <p className="text-gray-500">No members to show.</p>
+        )}
 
         {visible.map((member) => {
           if (editingId === member.id) {
@@ -95,9 +103,8 @@ export default function MembersPage() {
                   contact: member.contact,
                   joinedAt: member.joinedAt,
                 }}
-                onSubmit={(data) => {
-                  updateMember(member.id, data)
-                  setEditingId(null)
+                onSubmit={async (data) => {
+                  if (await updateMember(member.id, data)) setEditingId(null)
                 }}
                 onCancel={() => setEditingId(null)}
               />

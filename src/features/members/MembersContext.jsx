@@ -1,32 +1,152 @@
-import { createContext, useContext, useState } from 'react'
-import { SEED_MEMBERS } from './membersData'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { supabase } from '../../lib/supabaseClient'
+import { friendlyError, NO_PERMISSION } from '../../lib/dbErrors'
+import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus'
+import { useAuth } from '../auth/AuthContext'
 
 const MembersContext = createContext(null)
 
+// Turn a database row into the shape the screens already use.
+const fromRow = (row) => {
+  const c = Array.isArray(row.member_contacts) ? row.member_contacts[0] : row.member_contacts
+  return {
+    id: row.id,
+    name: row.name,
+    grade: row.grade,
+    joinedAt: row.joined_at,
+    status: row.status,
+    contact: c?.contact ?? '', // empty for roles that can't read contacts
+  }
+}
+
 export function MembersProvider({ children }) {
-  const [members, setMembers] = useState(SEED_MEMBERS)
+  const { user } = useAuth()
+  const userId = user?.id ?? null
 
-  const addMember = (data) => {
-    setMembers((prev) => [
-      ...prev,
-      { id: crypto.randomUUID(), ...data, contact: data.contact ?? '', status: 'active' },
-    ])
+  const [members, setMembers] = useState([])
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const latest = useRef(0) // ignores out-of-date responses
+  const busy = useRef(false) // blocks double-clicks on write actions
+
+  const reload = useCallback(async () => {
+    const requestId = ++latest.current
+    const { data, error: err } = await supabase
+      .from('members')
+      .select('id, name, grade, joined_at, status, member_contacts(contact)')
+      .order('name')
+
+    if (requestId !== latest.current) return
+
+    if (err) setError('Could not load members. Please try again.')
+    else {
+      setMembers(data.map(fromRow))
+      setError('')
+    }
+    setLoaded(true)
+  }, [])
+
+  // Load when someone signs in, clear when they sign out.
+  useEffect(() => {
+    latest.current++
+    setMembers([])
+    setLoaded(false)
+    setError('')
+    if (userId) reload()
+  }, [userId, reload])
+
+  useRefetchOnFocus(reload, Boolean(userId))
+
+  const loading = Boolean(userId) && !loaded
+
+  // Runs one write at a time. Returns true on success, false on failure.
+  const run = async (action) => {
+    if (busy.current) return false
+    busy.current = true
+    setError('')
+    try {
+      return await action()
+    } finally {
+      busy.current = false
+    }
   }
 
-  const updateMember = (id, data) => {
-    setMembers((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, ...data, contact: data.contact ?? '' } : m)),
-    )
-  }
+  const addMember = (data) =>
+    run(async () => {
+      const { data: row, error: err } = await supabase
+        .from('members')
+        .insert({
+          name: data.name.trim(),
+          grade: data.grade.trim(),
+          joined_at: data.joinedAt,
+        })
+        .select('id')
+        .single()
 
-  const setActive = (id, active) => {
-    setMembers((prev) =>
-      prev.map((m) => (m.id === id ? { ...m, status: active ? 'active' : 'inactive' } : m)),
-    )
-  }
+      if (err) {
+        setError(friendlyError(err))
+        return false
+      }
+
+      const contact = (data.contact ?? '').trim()
+      if (contact) {
+        const { error: cErr } = await supabase
+          .from('member_contacts')
+          .insert({ member_id: row.id, contact })
+        if (cErr) setError('The member was added, but the contact could not be saved.')
+      }
+
+      await reload()
+      return true
+    })
+
+  const updateMember = (id, data) =>
+    run(async () => {
+      const { data: rows, error: err } = await supabase
+        .from('members')
+        .update({
+          name: data.name.trim(),
+          grade: data.grade.trim(),
+          joined_at: data.joinedAt,
+        })
+        .eq('id', id)
+        .select('id')
+
+      if (err || !rows?.length) {
+        setError(err ? friendlyError(err) : NO_PERMISSION)
+        return false
+      }
+
+      const { error: cErr } = await supabase
+        .from('member_contacts')
+        .upsert({ member_id: id, contact: (data.contact ?? '').trim() }, { onConflict: 'member_id' })
+      if (cErr) setError('Saved, but the contact could not be updated.')
+
+      await reload()
+      return true
+    })
+
+  const setActive = (id, active) =>
+    run(async () => {
+      const { data: rows, error: err } = await supabase
+        .from('members')
+        .update({ status: active ? 'active' : 'inactive' })
+        .eq('id', id)
+        .select('id')
+
+      if (err || !rows?.length) {
+        setError(err ? friendlyError(err) : NO_PERMISSION)
+        return false
+      }
+
+      await reload()
+      return true
+    })
 
   return (
-    <MembersContext.Provider value={{ members, addMember, updateMember, setActive }}>
+    <MembersContext.Provider
+      value={{ members, loading, error, addMember, updateMember, setActive }}
+    >
       {children}
     </MembersContext.Provider>
   )

@@ -11,7 +11,7 @@ const NOT_SAVED =
   "That change wasn't saved. The event may be locked, or you may not have permission."
 
 const SELECT =
-  'id, title, event_date, event_time, location, description, status, owner_id, owner_name, event_attendance(member_id, status)'
+  'id, title, event_date, event_time, location, description, status, owner_id, owner_name, locks_on, decided_by_name, decided_by_role, decided_at, edited_by_name, edited_at, event_attendance(member_id, status)'
 
 // Rows of { member_id, status } become { [memberId]: status }.
 // A member with no row is absent.
@@ -28,6 +28,12 @@ const fromRow = (r) => ({
   status: r.status,
   ownerId: r.owner_id,
   ownerName: r.owner_name,
+  locksOn: r.locks_on,
+  decidedByName: r.decided_by_name,
+  decidedByRole: r.decided_by_role,
+  decidedAt: r.decided_at,
+  editedByName: r.edited_by_name,
+  editedAt: r.edited_at,
   projectId: null, // linking events to projects returns in Phase 4
   attendance: toAttendance(r.event_attendance),
 })
@@ -106,8 +112,8 @@ export function EventsProvider({ children }) {
       return true
     })
 
-  // Done events are locked. A rejected event goes back to pending.
-  // Both rules are enforced by the database.
+  // Locked events are refused by the database. A rejected event goes
+  // back to pending, and an edit after approval is recorded.
   const updateEvent = (id, data) =>
     run(async () => {
       const { data: rows, error: err } = await supabase
@@ -130,6 +136,8 @@ export function EventsProvider({ children }) {
       return true
     })
 
+  // Approve, reject, or mark done. The database checks who may do which,
+  // and records who approved or rejected.
   const setStatus = (id, status) =>
     run(async () => {
       const { data: rows, error: err } = await supabase
@@ -140,6 +148,20 @@ export function EventsProvider({ children }) {
 
       if (err || !rows?.length) {
         setError(err ? friendlyError(err) : NO_PERMISSION)
+        return false
+      }
+      await reload()
+      return true
+    })
+
+  // Admin only. Works for finished and auto-locked events, and gives
+  // a fresh editing period.
+  const reopenEvent = (id) =>
+    run(async () => {
+      const { error: err } = await supabase.rpc('reopen_event', { p_event_id: id })
+
+      if (err) {
+        setError(friendlyError(err))
         return false
       }
       await reload()
@@ -178,7 +200,7 @@ export function EventsProvider({ children }) {
     const { error: err } = await call()
 
     if (err) {
-      setError(friendlyError(err))
+      setError(friendlyError(err, { '42501': NOT_SAVED }))
       await loadAttendance(eventId)
       return false
     }
@@ -233,6 +255,7 @@ export function EventsProvider({ children }) {
         addEvent,
         updateEvent,
         setStatus,
+        reopenEvent,
         unlinkProject,
         setMemberAttendance,
         markUnmarkedPresent,

@@ -6,11 +6,15 @@ import { useMembers } from '../members/MembersContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useEvents, canSeeEvent } from './EventsContext'
 import { ATTENDANCE_OPTIONS } from './eventsData'
+import { isLocked, isAutoLocked, isPastLockDate } from './eventRules'
 import StatusBadge from './StatusBadge'
 import EventForm from './EventForm'
+import EventRecord from './EventRecord'
 
 const backButtonClass =
   'inline-flex items-center gap-1 rounded border border-gray-300 bg-white px-3 py-1.5 text-sm font-medium text-gray-700 shadow-sm hover:border-red-700 hover:bg-red-50 hover:text-red-700'
+
+const fmtDate = (d) => format(parseISO(d), 'MMM d, yyyy')
 
 export default function EventDetailPage() {
   const { id } = useParams()
@@ -22,6 +26,7 @@ export default function EventDetailPage() {
     error,
     updateEvent,
     setStatus,
+    reopenEvent,
     setMemberAttendance,
     markUnmarkedPresent,
     clearAttendance,
@@ -55,9 +60,13 @@ export default function EventDetailPage() {
 
   const attendance = event.attendance ?? {}
   const isDone = event.status === 'done'
+  const autoLocked = isAutoLocked(event)
+  const locked = isLocked(event)
   const attendanceVisible = event.status === 'approved' || isDone
-  const canEditAttendance = event.status === 'approved' && can('attendance:edit')
-  const canEditDetails = !isDone && can('events:edit')
+  const canEditAttendance =
+    event.status === 'approved' && !locked && can('attendance:edit')
+  const canEditDetails = !locked && can('events:edit')
+  const pastDue = event.status === 'pending' && isPastLockDate(event)
 
   const activeMembers = members.filter((m) => m.status === 'active')
 
@@ -118,7 +127,14 @@ export default function EventDetailPage() {
         <div className="mt-3 rounded bg-white p-4 shadow">
           <div className="flex items-start justify-between gap-2">
             <h1 className="text-2xl font-bold">{event.title}</h1>
-            <StatusBadge status={event.status} />
+            <span className="flex items-center gap-2">
+              {autoLocked && (
+                <span className="rounded bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">
+                  Locked
+                </span>
+              )}
+              <StatusBadge status={event.status} />
+            </span>
           </div>
 
           <p className="mt-2 text-sm text-gray-600">
@@ -128,6 +144,7 @@ export default function EventDetailPage() {
             {event.location}
           </p>
           <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
+          <EventRecord event={event} />
 
           {event.description && (
             <p className="mt-3 text-sm text-gray-700">{event.description}</p>
@@ -139,6 +156,21 @@ export default function EventDetailPage() {
             </p>
           )}
 
+          {pastDue && (
+            <p className="mt-3 text-sm text-gray-600">
+              This event's date has passed, so it can't be approved. Edit the date to a
+              future one, or ask the President or an Admin to reject it.
+            </p>
+          )}
+
+          {event.status === 'approved' &&
+            !locked &&
+            (can('events:edit') || can('attendance:edit')) && (
+              <p className="mt-3 text-xs text-gray-500">
+                Editing and attendance close after {fmtDate(event.locksOn)}.
+              </p>
+            )}
+
           <div className="mt-4 flex flex-wrap gap-2">
             {canEditDetails && (
               <button
@@ -149,7 +181,7 @@ export default function EventDetailPage() {
               </button>
             )}
 
-            {event.status === 'approved' && can('attendance:edit') && (
+            {event.status === 'approved' && !locked && can('attendance:edit') && (
               <button
                 onClick={() => {
                   if (
@@ -166,9 +198,9 @@ export default function EventDetailPage() {
               </button>
             )}
 
-            {isDone && can('events:reopen') && (
+            {locked && can('events:reopen') && (
               <button
-                onClick={() => setStatus(event.id, 'approved')}
+                onClick={() => reopenEvent(event.id)}
                 className="rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50"
               >
                 Reopen event
@@ -222,9 +254,17 @@ export default function EventDetailPage() {
           </p>
         )}
 
+        {autoLocked && (
+          <p className="mt-3 rounded bg-gray-100 p-2 text-sm text-gray-700">
+            This event locked automatically after {fmtDate(event.locksOn)}, so attendance
+            can't be changed.
+            {can('events:reopen') && ' Reopen the event to make corrections.'}
+          </p>
+        )}
+
         {attendanceVisible && (
           <>
-            {event.status === 'approved' && !canEditAttendance && (
+            {event.status === 'approved' && !locked && !canEditAttendance && (
               <p className="mt-2 text-xs text-gray-500">View only.</p>
             )}
 

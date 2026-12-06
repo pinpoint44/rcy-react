@@ -3,10 +3,12 @@ import { Link } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
 import { useEvents, canSeeEvent } from './EventsContext'
+import { isAutoLocked, isPastLockDate } from './eventRules'
 import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from './StatusBadge'
 import EventForm from './EventForm'
+import EventRecord from './EventRecord'
 
 const FILTERS = ['all', 'pending', 'approved', 'rejected', 'done']
 
@@ -78,59 +80,80 @@ export default function EventsPage() {
           <p className="text-gray-500">No events to show.</p>
         )}
 
-        {visible.map((event) => (
-          <div key={event.id} className="rounded bg-white p-4 shadow">
-            <div className="flex items-start justify-between gap-2">
-              <h2 className="font-semibold">
+        {visible.map((event) => {
+          const pastDue = event.status === 'pending' && isPastLockDate(event)
+
+          return (
+            <div key={event.id} className="rounded bg-white p-4 shadow">
+              <div className="flex items-start justify-between gap-2">
+                <h2 className="font-semibold">
+                  <Link
+                    to={`/events/${event.id}`}
+                    className="text-red-700 hover:underline"
+                  >
+                    {event.title}
+                  </Link>
+                </h2>
+                <span className="flex items-center gap-2">
+                  {isAutoLocked(event) && (
+                    <span className="rounded bg-gray-200 px-2 py-0.5 text-xs font-semibold text-gray-700">
+                      Locked
+                    </span>
+                  )}
+                  <StatusBadge status={event.status} />
+                </span>
+              </div>
+
+              <p className="mt-1 text-sm text-gray-600">
+                {format(parseISO(event.date), 'MMM d, yyyy')} at{' '}
+                {format(parseISO(`${event.date}T${event.time}`), 'h:mm a')}
+                {' · '}
+                {event.location}
+              </p>
+              <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
+              <EventRecord event={event} />
+
+              {event.description && (
+                <p className="mt-2 text-sm text-gray-700">{event.description}</p>
+              )}
+
+              {pastDue && (
+                <p className="mt-2 text-xs text-gray-500">
+                  This event's date has passed, so it can't be approved. The owner can edit
+                  the date, or it can be rejected.
+                </p>
+              )}
+
+              <div className="mt-3 flex flex-wrap items-center gap-2">
                 <Link
                   to={`/events/${event.id}`}
-                  className="text-red-700 hover:underline"
+                  className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
                 >
-                  {event.title}
+                  View details
                 </Link>
-              </h2>
-              <StatusBadge status={event.status} />
+
+                {event.status === 'pending' && (
+                  <Can permission="events:approve">
+                    <button
+                      onClick={() => setStatus(event.id, 'approved')}
+                      disabled={pastDue}
+                      title={pastDue ? "The date has passed. Edit it first, or reject." : ''}
+                      className="rounded bg-green-600 px-3 py-1 text-sm text-white hover:bg-green-700 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Approve
+                    </button>
+                    <button
+                      onClick={() => setStatus(event.id, 'rejected')}
+                      className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
+                    >
+                      Reject
+                    </button>
+                  </Can>
+                )}
+              </div>
             </div>
-
-            <p className="mt-1 text-sm text-gray-600">
-              {format(parseISO(event.date), 'MMM d, yyyy')} at{' '}
-              {format(parseISO(`${event.date}T${event.time}`), 'h:mm a')}
-              {' · '}
-              {event.location}
-            </p>
-            <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
-
-            {event.description && (
-              <p className="mt-2 text-sm text-gray-700">{event.description}</p>
-            )}
-
-            <div className="mt-3 flex flex-wrap items-center gap-2">
-              <Link
-                to={`/events/${event.id}`}
-                className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
-              >
-                View details
-              </Link>
-
-              {event.status === 'pending' && (
-                <Can permission="events:approve">
-                  <button
-                    onClick={() => setStatus(event.id, 'approved')}
-                    className="rounded bg-green-600 px-3 py-1 text-sm text-white hover:bg-green-700"
-                  >
-                    Approve
-                  </button>
-                  <button
-                    onClick={() => setStatus(event.id, 'rejected')}
-                    className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
-                  >
-                    Reject
-                  </button>
-                </Can>
-              )}
-            </div>
-          </div>
-        ))}
+          )
+        })}
       </div>
     </div>
   )

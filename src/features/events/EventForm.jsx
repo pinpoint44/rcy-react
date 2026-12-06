@@ -1,24 +1,17 @@
+import { useState } from 'react'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 
 const schema = z.object({
-  title: z.string().min(3, 'Title must be at least 3 characters'),
+  title: z.string().trim().min(3, 'Title must be at least 3 characters').max(100, 'Keep the title under 100 characters'),
   date: z.string().min(1, 'Pick a date'),
   time: z.string().min(1, 'Pick a time'),
-  location: z.string().min(2, 'Enter a location'),
-  description: z.string().optional(),
-  projectId: z.string().optional(),
+  location: z.string().trim().min(2, 'Enter a location').max(100, 'Keep it under 100 characters'),
+  description: z.string().max(1000, 'Keep it under 1000 characters').optional(),
 })
 
-const DEFAULTS = {
-  title: '',
-  date: '',
-  time: '',
-  location: '',
-  description: '',
-  projectId: '',
-}
+const DEFAULTS = { title: '', date: '', time: '', location: '', description: '' }
 
 function Field({ label, error, children }) {
   return (
@@ -32,28 +25,28 @@ function Field({ label, error, children }) {
 
 const inputClass = 'mt-1 w-full rounded border border-gray-300 px-3 py-2'
 
-// projectOptions: [{ id, title }] of projects this event can be linked to
 export default function EventForm({
   onSubmit,
   onCancel,
   initialValues = DEFAULTS,
-  projectOptions = [],
   title = 'New event',
   submitLabel = 'Submit for approval',
 }) {
+  const [submitting, setSubmitting] = useState(false)
+
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
     defaultValues: initialValues,
   })
 
-  const submit = (data) => {
-    onSubmit(data)
-    reset(DEFAULTS)
+  const submit = async (data) => {
+    setSubmitting(true)
+    await onSubmit(data)
+    setSubmitting(false)
   }
 
   return (
@@ -80,27 +73,17 @@ export default function EventForm({
         <input className={inputClass} {...register('location')} />
       </Field>
 
-      <Field label="Linked project (optional)">
-        <select className={inputClass} {...register('projectId')}>
-          <option value="">No project</option>
-          {projectOptions.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.title}
-            </option>
-          ))}
-        </select>
-      </Field>
-
-      <Field label="Description (optional)">
+      <Field label="Description (optional)" error={errors.description?.message}>
         <textarea rows={3} className={inputClass} {...register('description')} />
       </Field>
 
       <div className="flex gap-2">
         <button
           type="submit"
-          className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
+          disabled={submitting}
+          className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800 disabled:opacity-60"
         >
-          {submitLabel}
+          {submitting ? 'Saving…' : submitLabel}
         </button>
         <button
           type="button"

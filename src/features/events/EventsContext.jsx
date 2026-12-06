@@ -1,94 +1,235 @@
-import { createContext, useContext, useState } from 'react'
-import { SEED_EVENTS } from './eventsData'
+import { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react'
+import { supabase } from '../../lib/supabaseClient'
+import { friendlyError, NO_PERMISSION } from '../../lib/dbErrors'
+import { useRefetchOnFocus } from '../../hooks/useRefetchOnFocus'
+import { useAuth } from '../auth/AuthContext'
 import { can } from '../../lib/permissions'
 
 const EventsContext = createContext(null)
 
+const NOT_SAVED =
+  "That change wasn't saved. The event may be locked, or you may not have permission."
+
+const SELECT =
+  'id, title, event_date, event_time, location, description, status, owner_id, owner_name, event_attendance(member_id, status)'
+
+// Rows of { member_id, status } become { [memberId]: status }.
+// A member with no row is absent.
+const toAttendance = (rows) =>
+  Object.fromEntries((rows ?? []).map((r) => [r.member_id, r.status]))
+
+const fromRow = (r) => ({
+  id: r.id,
+  title: r.title,
+  date: r.event_date,
+  time: r.event_time.slice(0, 5),
+  location: r.location,
+  description: r.description,
+  status: r.status,
+  ownerId: r.owner_id,
+  ownerName: r.owner_name,
+  projectId: null, // linking events to projects returns in Phase 4
+  attendance: toAttendance(r.event_attendance),
+})
+
 export function EventsProvider({ children }) {
-  const [events, setEvents] = useState(SEED_EVENTS)
+  const { user } = useAuth()
+  const userId = user?.id ?? null
 
-  const addEvent = (data, user) => {
-    const newEvent = {
-      id: crypto.randomUUID(),
-      ...data,
-      projectId: data.projectId || null,
-      status: 'pending',
-      ownerId: user.id,
-      ownerName: user.name,
-      attendance: {},
+  const [events, setEvents] = useState([])
+  const [loaded, setLoaded] = useState(false)
+  const [error, setError] = useState('')
+  const latest = useRef(0) // ignores out-of-date responses
+  const busy = useRef(false) // blocks double-clicks on event actions
+  const attSeq = useRef({}) // same idea, per event, for attendance
+
+  const reload = useCallback(async () => {
+    const requestId = ++latest.current
+    const { data, error: err } = await supabase
+      .from('events')
+      .select(SELECT)
+      .order('event_date')
+      .order('event_time')
+
+    if (requestId !== latest.current) return
+
+    if (err) setError('Could not load events. Please try again.')
+    else {
+      setEvents(data.map(fromRow))
+      setError('')
     }
-    setEvents((prev) => [...prev, newEvent])
+    setLoaded(true)
+  }, [])
+
+  useEffect(() => {
+    latest.current++
+    setEvents([])
+    setLoaded(false)
+    setError('')
+    if (userId) reload()
+  }, [userId, reload])
+
+  useRefetchOnFocus(reload, Boolean(userId))
+
+  const loading = Boolean(userId) && !loaded
+
+  // Runs one event action at a time. Returns true on success.
+  const run = async (action) => {
+    if (busy.current) return false
+    busy.current = true
+    setError('')
+    try {
+      return await action()
+    } finally {
+      busy.current = false
+    }
   }
 
-  // Edit details. Done events are locked. A rejected event that gets
-  // edited goes back to pending (it is being resubmitted).
-  const updateEvent = (id, data) => {
-    setEvents((prev) =>
-      prev.map((e) =>
-        e.id !== id || e.status === 'done'
-          ? e
-          : {
-              ...e,
-              ...data,
-              description: data.description ?? '',
-              projectId: data.projectId || null,
-              status: e.status === 'rejected' ? 'pending' : e.status,
-            },
-      ),
-    )
-  }
+  // ---------- Events ----------
 
-  const setStatus = (id, status) => {
-    setEvents((prev) => prev.map((e) => (e.id === id ? { ...e, status } : e)))
-  }
-
-  // Used when a project is deleted: its events stay, but lose the link.
-  const unlinkProject = (projectId) => {
-    setEvents((prev) =>
-      prev.map((e) => (e.projectId === projectId ? { ...e, projectId: null } : e)),
-    )
-  }
-
-  // Attendance can only change while an event is approved (not done).
-  const editAttendance = (id, change) => {
-    setEvents((prev) =>
-      prev.map((e) =>
-        e.id === id && e.status === 'approved'
-          ? { ...e, attendance: change(e.attendance ?? {}) }
-          : e,
-      ),
-    )
-  }
-
-  // status = 'present' | 'late' | 'excused' | null (null = absent)
-  const setMemberAttendance = (id, memberId, status) => {
-    editAttendance(id, (att) => {
-      const next = { ...att }
-      if (status) next[memberId] = status
-      else delete next[memberId]
-      return next
-    })
-  }
-
-  // Marks everyone in memberIds as present, but only if they have no status yet.
-  const markUnmarkedPresent = (id, memberIds) => {
-    editAttendance(id, (att) => {
-      const next = { ...att }
-      memberIds.forEach((m) => {
-        if (!next[m]) next[m] = 'present'
+  // The database fills in the owner and sets the status to pending.
+  const addEvent = (data) =>
+    run(async () => {
+      const { error: err } = await supabase.from('events').insert({
+        title: data.title.trim(),
+        event_date: data.date,
+        event_time: data.time,
+        location: data.location.trim(),
+        description: (data.description ?? '').trim(),
       })
-      return next
+
+      if (err) {
+        setError(friendlyError(err))
+        return false
+      }
+      await reload()
+      return true
     })
+
+  // Done events are locked. A rejected event goes back to pending.
+  // Both rules are enforced by the database.
+  const updateEvent = (id, data) =>
+    run(async () => {
+      const { data: rows, error: err } = await supabase
+        .from('events')
+        .update({
+          title: data.title.trim(),
+          event_date: data.date,
+          event_time: data.time,
+          location: data.location.trim(),
+          description: (data.description ?? '').trim(),
+        })
+        .eq('id', id)
+        .select('id')
+
+      if (err || !rows?.length) {
+        setError(err ? friendlyError(err) : NO_PERMISSION)
+        return false
+      }
+      await reload()
+      return true
+    })
+
+  const setStatus = (id, status) =>
+    run(async () => {
+      const { data: rows, error: err } = await supabase
+        .from('events')
+        .update({ status })
+        .eq('id', id)
+        .select('id')
+
+      if (err || !rows?.length) {
+        setError(err ? friendlyError(err) : NO_PERMISSION)
+        return false
+      }
+      await reload()
+      return true
+    })
+
+  // Events and projects are linked again in Phase 4. Until then this does
+  // nothing, but the project page still calls it when a project is deleted.
+  const unlinkProject = () => {}
+
+  // ---------- Attendance ----------
+
+  // Reads one event's attendance straight from the database.
+  const loadAttendance = async (eventId) => {
+    const seq = (attSeq.current[eventId] = (attSeq.current[eventId] ?? 0) + 1)
+
+    const { data, error: err } = await supabase
+      .from('event_attendance')
+      .select('member_id, status')
+      .eq('event_id', eventId)
+
+    if (err || seq !== attSeq.current[eventId]) return null
+
+    const attendance = toAttendance(data)
+    setEvents((prev) =>
+      prev.map((e) => (e.id === eventId ? { ...e, attendance } : e)),
+    )
+    return attendance
   }
 
-  const clearAttendance = (id) => {
-    editAttendance(id, () => ({}))
+  // Attendance changes skip the single-action gate, so quick clicks on
+  // different members all go through. After each one we re-read the truth
+  // from the database and check that the change really happened.
+  const changeAttendance = async (eventId, call, verify) => {
+    setError('')
+    const { error: err } = await call()
+
+    if (err) {
+      setError(friendlyError(err))
+      await loadAttendance(eventId)
+      return false
+    }
+
+    const attendance = await loadAttendance(eventId)
+    if (attendance && !verify(attendance)) {
+      setError(NOT_SAVED)
+      return false
+    }
+    return true
   }
+
+  // status = 'present' | 'late' | 'excused' | null (null means absent)
+  const setMemberAttendance = (eventId, memberId, status) =>
+    changeAttendance(
+      eventId,
+      () =>
+        status
+          ? supabase.rpc('set_attendance', {
+              p_event_id: eventId,
+              p_member_id: memberId,
+              p_status: status,
+            })
+          : supabase.rpc('unmark_attendance', {
+              p_event_id: eventId,
+              p_member_id: memberId,
+            }),
+      (attendance) => (attendance[memberId] ?? null) === (status ?? null),
+    )
+
+  // Marks every active member who has no status yet as present.
+  const markUnmarkedPresent = (eventId) =>
+    changeAttendance(
+      eventId,
+      () => supabase.rpc('mark_unmarked_present', { p_event_id: eventId }),
+      () => true,
+    )
+
+  const clearAttendance = (eventId) =>
+    changeAttendance(
+      eventId,
+      () => supabase.rpc('clear_attendance', { p_event_id: eventId }),
+      (attendance) => Object.keys(attendance).length === 0,
+    )
 
   return (
     <EventsContext.Provider
       value={{
         events,
+        loading,
+        error,
         addEvent,
         updateEvent,
         setStatus,
@@ -107,9 +248,8 @@ export function useEvents() {
   return useContext(EventsContext)
 }
 
-// Approved/done events are public to all officers.
-// Pending/rejected ones are visible to the creator and to roles
-// with the events:viewPending permission.
+// The database already hides events a person may not see. This check only
+// keeps the screens tidy.
 export function canSeeEvent(user, event) {
   if (event.status === 'approved' || event.status === 'done') return true
   return event.ownerId === user.id || can(user.role, 'events:viewPending')

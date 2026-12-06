@@ -3,7 +3,6 @@ import { Link, useParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
 import { useMembers } from '../members/MembersContext'
-import { useProjects } from '../projects/ProjectsContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useEvents, canSeeEvent } from './EventsContext'
 import { ATTENDANCE_OPTIONS } from './eventsData'
@@ -19,6 +18,8 @@ export default function EventDetailPage() {
   const { can } = usePermissions()
   const {
     events,
+    loading,
+    error,
     updateEvent,
     setStatus,
     setMemberAttendance,
@@ -26,11 +27,14 @@ export default function EventDetailPage() {
     clearAttendance,
   } = useEvents()
   const { members } = useMembers()
-  const { projects } = useProjects()
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(false)
 
   const event = events.find((e) => e.id === id)
+
+  if (!event && loading) {
+    return <div className="p-6 text-gray-500">Loading…</div>
+  }
 
   if (!event || !canSeeEvent(user, event)) {
     return (
@@ -48,17 +52,6 @@ export default function EventDetailPage() {
       </div>
     )
   }
-
-  const linkedProject = projects.find((p) => p.id === event.projectId)
-
-  // Completed projects are locked, so they can't be newly linked.
-  // Keep the current one in the list so editing doesn't silently drop it.
-  const projectOptions = projects
-    .filter((p) => p.status !== 'completed' || p.id === event.projectId)
-    .map((p) => ({
-      id: p.id,
-      title: p.status === 'completed' ? `${p.title} (completed)` : p.title,
-    }))
 
   const attendance = event.attendance ?? {}
   const isDone = event.status === 'done'
@@ -96,24 +89,27 @@ export default function EventDetailPage() {
         <span aria-hidden="true">←</span> Back to events
       </Link>
 
+      {error && (
+        <div className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+          {error}
+        </div>
+      )}
+
       {/* Details (or edit form) */}
       {editing ? (
         <div className="mt-3">
           <EventForm
             title={`Edit ${event.title}`}
             submitLabel={event.status === 'rejected' ? 'Save and resubmit' : 'Save changes'}
-            projectOptions={projectOptions}
             initialValues={{
               title: event.title,
               date: event.date,
               time: event.time,
               location: event.location,
               description: event.description ?? '',
-              projectId: linkedProject ? event.projectId : '',
             }}
-            onSubmit={(data) => {
-              updateEvent(event.id, data)
-              setEditing(false)
+            onSubmit={async (data) => {
+              if (await updateEvent(event.id, data)) setEditing(false)
             }}
             onCancel={() => setEditing(false)}
           />
@@ -132,17 +128,6 @@ export default function EventDetailPage() {
             {event.location}
           </p>
           <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
-          {linkedProject && (
-            <p className="text-sm text-gray-500">
-              Project:{' '}
-              <Link
-                to={`/projects/${linkedProject.id}`}
-                className="text-red-700 hover:underline"
-              >
-                {linkedProject.title}
-              </Link>
-            </p>
-          )}
 
           {event.description && (
             <p className="mt-3 text-sm text-gray-700">{event.description}</p>
@@ -208,7 +193,7 @@ export default function EventDetailPage() {
           {canEditAttendance && (
             <div className="flex gap-2">
               <button
-                onClick={() => markUnmarkedPresent(event.id, activeMembers.map((m) => m.id))}
+                onClick={() => markUnmarkedPresent(event.id)}
                 className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
               >
                 Mark unmarked as present

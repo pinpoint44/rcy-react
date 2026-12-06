@@ -17,9 +17,16 @@ const schema = z.object({
   pinned: z.boolean(),
 })
 
+const DEFAULTS = { title: '', body: '', pinned: false }
 const inputClass = 'mt-1 w-full rounded border border-gray-300 px-3 py-2'
 
-export default function AnnouncementForm({ onSubmit, onCancel }) {
+export default function AnnouncementForm({
+  onSubmit,
+  onCancel,
+  initialValues = DEFAULTS,
+  heading = 'New announcement',
+  submitLabel = 'Post',
+}) {
   const [submitting, setSubmitting] = useState(false)
 
   const {
@@ -28,7 +35,7 @@ export default function AnnouncementForm({ onSubmit, onCancel }) {
     formState: { errors },
   } = useForm({
     resolver: zodResolver(schema),
-    defaultValues: { title: '', body: '', pinned: false },
+    defaultValues: initialValues,
   })
 
   const submit = async (data) => {
@@ -42,7 +49,7 @@ export default function AnnouncementForm({ onSubmit, onCancel }) {
       onSubmit={handleSubmit(submit)}
       className="space-y-3 rounded border border-gray-200 bg-gray-50 p-3"
     >
-      <h3 className="text-sm font-semibold">New announcement</h3>
+      <h3 className="text-sm font-semibold">{heading}</h3>
 
       <label className="block">
         <span className="text-sm font-medium">Title</span>
@@ -71,7 +78,7 @@ export default function AnnouncementForm({ onSubmit, onCancel }) {
           disabled={submitting}
           className="rounded bg-red-700 px-4 py-2 text-sm text-white hover:bg-red-800 disabled:opacity-60"
         >
-          {submitting ? 'Posting…' : 'Post'}
+          {submitting ? 'Saving…' : submitLabel}
         </button>
         <button
           type="button"

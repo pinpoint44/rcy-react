@@ -6,6 +6,16 @@ import { useAuth } from '../auth/AuthContext'
 
 const MembersContext = createContext(null)
 
+const DUPLICATE_NAME = {
+  '23505':
+    'A member with this name already exists. If two students share a name, add a middle initial or nickname to tell them apart.',
+}
+
+const IN_USE = {
+  '23503':
+    "This member has records (such as attendance or tasks), so they can't be deleted. Deactivate them instead.",
+}
+
 // Turn a database row into the shape the screens already use.
 const fromRow = (row) => {
   const c = Array.isArray(row.member_contacts) ? row.member_contacts[0] : row.member_contacts
@@ -84,7 +94,7 @@ export function MembersProvider({ children }) {
         .single()
 
       if (err) {
-        setError(friendlyError(err))
+        setError(friendlyError(err, DUPLICATE_NAME))
         return false
       }
 
@@ -113,7 +123,7 @@ export function MembersProvider({ children }) {
         .select('id')
 
       if (err || !rows?.length) {
-        setError(err ? friendlyError(err) : NO_PERMISSION)
+        setError(err ? friendlyError(err, DUPLICATE_NAME) : NO_PERMISSION)
         return false
       }
 
@@ -143,9 +153,27 @@ export function MembersProvider({ children }) {
       return true
     })
 
+  // Admin only. The database refuses anyone else.
+  const deleteMember = (id) =>
+    run(async () => {
+      const { data: rows, error: err } = await supabase
+        .from('members')
+        .delete()
+        .eq('id', id)
+        .select('id')
+
+      if (err || !rows?.length) {
+        setError(err ? friendlyError(err, IN_USE) : NO_PERMISSION)
+        return false
+      }
+
+      await reload()
+      return true
+    })
+
   return (
     <MembersContext.Provider
-      value={{ members, loading, error, addMember, updateMember, setActive }}
+      value={{ members, loading, error, addMember, updateMember, setActive, deleteMember }}
     >
       {children}
     </MembersContext.Provider>

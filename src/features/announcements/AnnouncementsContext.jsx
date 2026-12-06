@@ -24,6 +24,8 @@ const fromRow = (r) => ({
   authorName: r.author_name,
   authorRole: r.author_role,
   createdAt: r.created_at,
+  editedAt: r.edited_at,
+  editedByName: r.edited_by_name,
 })
 
 export function AnnouncementsProvider({ children }) {
@@ -40,7 +42,9 @@ export function AnnouncementsProvider({ children }) {
     const requestId = ++latest.current
     const { data, error: err } = await supabase
       .from('announcements')
-      .select('id, title, body, pinned, author_id, author_name, author_role, created_at')
+      .select(
+        'id, title, body, pinned, author_id, author_name, author_role, created_at, edited_at, edited_by_name',
+      )
       .order('created_at', { ascending: false })
 
     if (requestId !== latest.current) return
@@ -93,6 +97,27 @@ export function AnnouncementsProvider({ children }) {
       return true
     })
 
+  // Admin only for the text. The database refuses anyone else.
+  const updateAnnouncement = (id, data) =>
+    run(async () => {
+      const { data: rows, error: err } = await supabase
+        .from('announcements')
+        .update({
+          title: data.title.trim(),
+          body: data.body.trim(),
+          pinned: Boolean(data.pinned),
+        })
+        .eq('id', id)
+        .select('id')
+
+      if (err || !rows?.length) {
+        setError(err ? friendlyError(err) : NO_PERMISSION)
+        return false
+      }
+      await reload()
+      return true
+    })
+
   const togglePin = (id) =>
     run(async () => {
       const target = announcements.find((a) => a.id === id)
@@ -130,7 +155,15 @@ export function AnnouncementsProvider({ children }) {
 
   return (
     <AnnouncementsContext.Provider
-      value={{ announcements, loading, error, addAnnouncement, removeAnnouncement, togglePin }}
+      value={{
+        announcements,
+        loading,
+        error,
+        addAnnouncement,
+        updateAnnouncement,
+        removeAnnouncement,
+        togglePin,
+      }}
     >
       {children}
     </AnnouncementsContext.Provider>

@@ -9,13 +9,15 @@ import MemberForm from './MemberForm'
 const FILTERS = ['active', 'inactive', 'all']
 
 export default function MembersPage() {
-  const { members, loading, error, addMember, updateMember, setActive } = useMembers()
+  const { members, loading, error, addMember, updateMember, setActive, deleteMember } =
+    useMembers()
   const { bags } = useInventory()
 
   const [filter, setFilter] = useState('active')
   const [search, setSearch] = useState('')
   const [showForm, setShowForm] = useState(false)
   const [editingId, setEditingId] = useState(null)
+  const [confirmDeleteId, setConfirmDeleteId] = useState(null)
 
   const activeCount = members.filter((m) => m.status === 'active').length
 
@@ -143,8 +145,8 @@ export default function MembersPage() {
                 </div>
               </div>
 
-              <Can permission="members:edit">
-                <div className="mt-3 flex flex-wrap gap-2">
+              <div className="mt-3 flex flex-wrap gap-2">
+                <Can permission="members:edit">
                   <button
                     onClick={() => setEditingId(member.id)}
                     className="rounded border border-gray-300 px-3 py-1 text-sm hover:bg-gray-100"
@@ -169,12 +171,54 @@ export default function MembersPage() {
                       Reactivate
                     </button>
                   )}
-                </div>
+                </Can>
 
+                <Can permission="members:delete">
+                  {confirmDeleteId !== member.id && (
+                    <button
+                      onClick={() => setConfirmDeleteId(member.id)}
+                      disabled={Boolean(heldBag)}
+                      title={heldBag ? 'Unassign their bag first' : ''}
+                      className="rounded border border-red-300 px-3 py-1 text-sm text-red-600 hover:bg-red-50 disabled:cursor-not-allowed disabled:opacity-40"
+                    >
+                      Delete
+                    </button>
+                  )}
+                </Can>
+              </div>
+
+              <Can permission="members:edit">
                 {isActive && heldBag && (
                   <p className="mt-2 text-xs text-gray-500">
-                    Holds {heldBag.name}. Unassign the bag in Inventory before deactivating.
+                    Holds {heldBag.name}. Unassign the bag in Inventory before deactivating or
+                    deleting.
                   </p>
+                )}
+              </Can>
+
+              <Can permission="members:delete">
+                {confirmDeleteId === member.id && (
+                  <div className="mt-3 flex flex-wrap items-center gap-2 rounded border border-red-200 bg-red-50 p-3">
+                    <span className="text-sm text-red-800">
+                      Delete {member.name}? This can't be undone. If they have any history,
+                      deactivate them instead.
+                    </span>
+                    <button
+                      onClick={async () => {
+                        await deleteMember(member.id)
+                        setConfirmDeleteId(null)
+                      }}
+                      className="rounded bg-red-600 px-3 py-1 text-sm text-white hover:bg-red-700"
+                    >
+                      Yes, delete
+                    </button>
+                    <button
+                      onClick={() => setConfirmDeleteId(null)}
+                      className="rounded border border-gray-300 bg-white px-3 py-1 text-sm hover:bg-gray-100"
+                    >
+                      Cancel
+                    </button>
+                  </div>
                 )}
               </Can>
             </div>

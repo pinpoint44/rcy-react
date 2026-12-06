@@ -11,12 +11,23 @@ const PREVIEW_COUNT = 5
 export default function AnnouncementsFeed() {
   const { user } = useAuth()
   const { can } = usePermissions()
-  const { announcements, loading, error, addAnnouncement, removeAnnouncement, togglePin } =
-    useAnnouncements()
+  const {
+    announcements,
+    loading,
+    error,
+    addAnnouncement,
+    updateAnnouncement,
+    removeAnnouncement,
+    togglePin,
+  } = useAnnouncements()
 
   const [showForm, setShowForm] = useState(false)
   const [showAll, setShowAll] = useState(false)
+  const [editingId, setEditingId] = useState(null)
   const [confirmDeleteId, setConfirmDeleteId] = useState(null)
+
+  // Only Admin edits text. The database enforces this too.
+  const canEditText = can('announcements:manage')
 
   // Pinned first, then newest first.
   const sorted = [...announcements].sort((a, b) => {
@@ -66,6 +77,22 @@ export default function AnnouncementsFeed() {
 
       <ul className="mt-3 space-y-3">
         {visible.map((a) => {
+          if (editingId === a.id && canEditText) {
+            return (
+              <li key={a.id}>
+                <AnnouncementForm
+                  heading="Edit announcement"
+                  submitLabel="Save changes"
+                  initialValues={{ title: a.title, body: a.body, pinned: a.pinned }}
+                  onSubmit={async (data) => {
+                    if (await updateAnnouncement(a.id, data)) setEditingId(null)
+                  }}
+                  onCancel={() => setEditingId(null)}
+                />
+              </li>
+            )
+          }
+
           const mine = canModify(user, a)
 
           return (
@@ -94,20 +121,42 @@ export default function AnnouncementsFeed() {
                 {formatDistanceToNow(parseISO(a.createdAt), { addSuffix: true })}
               </p>
 
-              {mine && confirmDeleteId !== a.id && (
+              {a.editedAt && (
+                <p
+                  className="text-xs italic text-gray-500"
+                  title={format(parseISO(a.editedAt), 'MMM d, yyyy h:mm a')}
+                >
+                  Edited by {a.editedByName} ·{' '}
+                  {formatDistanceToNow(parseISO(a.editedAt), { addSuffix: true })}
+                </p>
+              )}
+
+              {(mine || canEditText) && confirmDeleteId !== a.id && (
                 <div className="mt-2 flex gap-2">
-                  <button
-                    onClick={() => togglePin(a.id)}
-                    className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100"
-                  >
-                    {a.pinned ? 'Unpin' : 'Pin'}
-                  </button>
-                  <button
-                    onClick={() => setConfirmDeleteId(a.id)}
-                    className="rounded border border-red-300 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
-                  >
-                    Delete
-                  </button>
+                  {canEditText && (
+                    <button
+                      onClick={() => setEditingId(a.id)}
+                      className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100"
+                    >
+                      Edit
+                    </button>
+                  )}
+                  {mine && (
+                    <>
+                      <button
+                        onClick={() => togglePin(a.id)}
+                        className="rounded border border-gray-300 px-2 py-1 text-xs hover:bg-gray-100"
+                      >
+                        {a.pinned ? 'Unpin' : 'Pin'}
+                      </button>
+                      <button
+                        onClick={() => setConfirmDeleteId(a.id)}
+                        className="rounded border border-red-300 px-2 py-1 text-xs text-red-600 hover:bg-red-50"
+                      >
+                        Delete
+                      </button>
+                    </>
+                  )}
                 </div>
               )}
 

@@ -6,7 +6,7 @@ import { useMembers } from '../members/MembersContext'
 import { usePermissions } from '../../hooks/usePermissions'
 import { useEvents, canSeeEvent } from './EventsContext'
 import { ATTENDANCE_OPTIONS } from './eventsData'
-import { isLocked, isAutoLocked, isPastLockDate } from './eventRules'
+import { isLocked, isAutoLocked, isDatePassed } from './eventRules'
 import StatusBadge from './StatusBadge'
 import EventForm from './EventForm'
 import EventRecord from './EventRecord'
@@ -66,7 +66,7 @@ export default function EventDetailPage() {
   const canEditAttendance =
     event.status === 'approved' && !locked && can('attendance:edit')
   const canEditDetails = !locked && can('events:edit')
-  const pastDue = event.status === 'pending' && isPastLockDate(event)
+  const pastDue = event.status === 'pending' && isDatePassed(event)
 
   const activeMembers = members.filter((m) => m.status === 'active')
 

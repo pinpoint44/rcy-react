@@ -4,7 +4,7 @@ import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
 import { useEvents, canSeeEvent } from './EventsContext'
 import { useCanDecideEvents } from './useCanDecideEvents'
-import { isAutoLocked, isPastLockDate } from './eventRules'
+import { isAutoLocked, isDatePassed } from './eventRules'
 import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from './StatusBadge'
@@ -26,6 +26,7 @@ export default function EventsPage() {
     .sort((a, b) => a.date.localeCompare(b.date) || a.time.localeCompare(b.time))
 
   const hasPending = visible.some((e) => e.status === 'pending')
+  const covering = canDecide && user.role !== 'president'
 
   return (
     <div>
@@ -43,7 +44,14 @@ export default function EventsPage() {
 
         {waitingOnPresident && hasPending && (
           <div className="rounded border border-blue-200 bg-blue-50 p-3 text-sm text-blue-800">
-            Only the President can approve or reject events while their account is active.
+            Only the President can approve or reject events while they are available.
+          </div>
+        )}
+
+        {covering && hasPending && (
+          <div className="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-800">
+            The President is on leave or inactive, so you are covering approvals. Your name
+            and role are recorded with each decision.
           </div>
         )}
 
@@ -91,7 +99,7 @@ export default function EventsPage() {
         )}
 
         {visible.map((event) => {
-          const pastDue = event.status === 'pending' && isPastLockDate(event)
+          const pastDue = event.status === 'pending' && isDatePassed(event)
 
           return (
             <div key={event.id} className="rounded bg-white p-4 shadow">

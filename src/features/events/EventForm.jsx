@@ -27,9 +27,17 @@ const makeSchema = (originalDate) =>
       .min(2, 'Enter a location')
       .max(100, 'Keep it under 100 characters'),
     description: z.string().max(1000, 'Keep it under 1000 characters').optional(),
+    projectId: z.string().optional(),
   })
 
-const DEFAULTS = { title: '', date: '', time: '', location: '', description: '' }
+const DEFAULTS = {
+  title: '',
+  date: '',
+  time: '',
+  location: '',
+  description: '',
+  projectId: '',
+}
 
 function Field({ label, error, children }) {
   return (
@@ -43,10 +51,12 @@ function Field({ label, error, children }) {
 
 const inputClass = 'mt-1 w-full rounded border border-gray-300 px-3 py-2'
 
+// projectOptions: [{ id, title }] of projects this event can be linked to
 export default function EventForm({
   onSubmit,
   onCancel,
   initialValues = DEFAULTS,
+  projectOptions = [],
   title = 'New event',
   submitLabel = 'Submit for approval',
 }) {
@@ -97,6 +107,17 @@ export default function EventForm({
 
       <Field label="Location" error={errors.location?.message}>
         <input className={inputClass} {...register('location')} />
+      </Field>
+
+      <Field label="Linked project (optional)">
+        <select className={inputClass} {...register('projectId')}>
+          <option value="">No project</option>
+          {projectOptions.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
       </Field>
 
       <Field label="Description (optional)" error={errors.description?.message}>

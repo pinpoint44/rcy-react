@@ -11,7 +11,7 @@ const NOT_SAVED =
   "That change wasn't saved. The event may be locked, or you may not have permission."
 
 const SELECT =
-  'id, title, event_date, event_time, location, description, status, owner_id, owner_name, locks_on, decided_by_name, decided_by_role, decided_at, edited_by_name, edited_at, event_attendance(member_id, status)'
+  'id, title, event_date, event_time, location, description, status, owner_id, owner_name, project_id, locks_on, decided_by_name, decided_by_role, decided_at, edited_by_name, edited_at, event_attendance(member_id, status)'
 
 // Rows of { member_id, status } become { [memberId]: status }.
 // A member with no row is absent.
@@ -34,7 +34,7 @@ const fromRow = (r) => ({
   decidedAt: r.decided_at,
   editedByName: r.edited_by_name,
   editedAt: r.edited_at,
-  projectId: null, // linking events to projects returns in Phase 4
+  projectId: r.project_id, // linking events to projects returns in Phase 4
   attendance: toAttendance(r.event_attendance),
 })
 
@@ -102,6 +102,7 @@ export function EventsProvider({ children }) {
         event_time: data.time,
         location: data.location.trim(),
         description: (data.description ?? '').trim(),
+        project_id: data.projectId || null,
       })
 
       if (err) {
@@ -124,6 +125,7 @@ export function EventsProvider({ children }) {
           event_time: data.time,
           location: data.location.trim(),
           description: (data.description ?? '').trim(),
+          project_id: data.projectId || null,
         })
         .eq('id', id)
         .select('id')

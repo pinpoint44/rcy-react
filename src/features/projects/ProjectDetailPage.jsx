@@ -25,6 +25,8 @@ export default function ProjectDetailPage() {
   const { can } = usePermissions()
   const {
     projects,
+    loading,
+    error,
     updateProject,
     setProjectStatus,
     reopenProject,
@@ -37,8 +39,7 @@ export default function ProjectDetailPage() {
     deleteTask,
   } = useProjects()
   const { members } = useMembers()
-  const { events, unlinkProject } = useEvents()
-
+  const { events } = useEvents()
   const [editing, setEditing] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
   const [showTaskForm, setShowTaskForm] = useState(false)
@@ -47,6 +48,10 @@ export default function ProjectDetailPage() {
   const [memberToAdd, setMemberToAdd] = useState('')
 
   const project = projects.find((p) => p.id === id)
+
+  if (!project && loading) {
+  return <div className="p-6 text-gray-500">Loading…</div>
+}
 
   if (!project) {
     return (
@@ -109,17 +114,21 @@ export default function ProjectDetailPage() {
     setProjectStatus(project.id, next)
   }
 
-  const handleDelete = () => {
-    deleteProject(project.id)
-    unlinkProject(project.id)
-    navigate('/projects')
-  }
+  const handleDelete = async () => {
+  if (await deleteProject(project.id)) navigate('/projects')
+}
 
   return (
     <div className="p-6">
       <Link to="/projects" className={backButtonClass}>
         <span aria-hidden="true">←</span> Back to projects
       </Link>
+
+{error && (
+  <div className="mt-3 rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+    {error}
+  </div>
+)}
 
       {/* Details (or edit form) */}
       {editing ? (
@@ -133,10 +142,9 @@ export default function ProjectDetailPage() {
               startDate: project.startDate,
               endDate: project.endDate,
             }}
-            onSubmit={(data) => {
-              updateProject(project.id, data)
-              setEditing(false)
-            }}
+            onSubmit={async (data) => {
+  if (await updateProject(project.id, data)) setEditing(false)
+}}
             onCancel={() => setEditing(false)}
           />
         </div>
@@ -400,10 +408,9 @@ export default function ProjectDetailPage() {
           <div className="mt-3">
             <TaskForm
               teamMembers={team}
-              onSubmit={(data) => {
-                addTask(project.id, data)
-                setShowTaskForm(false)
-              }}
+              onSubmit={async (data) => {
+  if (await addTask(project.id, data)) setShowTaskForm(false)
+}}
               onCancel={() => setShowTaskForm(false)}
             />
           </div>
@@ -427,10 +434,9 @@ export default function ProjectDetailPage() {
                       assigneeId: task.assigneeId ?? '',
                       dueDate: task.dueDate ?? '',
                     }}
-                    onSubmit={(data) => {
-                      updateTask(project.id, task.id, data)
-                      setEditingTaskId(null)
-                    }}
+                    onSubmit={async (data) => {
+  if (await updateTask(project.id, task.id, data)) setEditingTaskId(null)
+}}
                     onCancel={() => setEditingTaskId(null)}
                   />
                 </li>

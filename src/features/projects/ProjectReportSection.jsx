@@ -21,9 +21,8 @@ export default function ProjectReportSection({ project, canEdit }) {
 
   const report = project.report
 
-  const handleSave = (data) => {
-    saveReport(project.id, data, user)
-    setEditing(false)
+    const handleSave = async (data) => {
+    if (await saveReport(project.id, data)) setEditing(false)
   }
 
   return (

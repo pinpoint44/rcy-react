@@ -1,3 +1,4 @@
+import { useProjects } from '../projects/ProjectsContext'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
@@ -32,6 +33,7 @@ export default function EventDetailPage() {
     clearAttendance,
   } = useEvents()
   const { members } = useMembers()
+  const { projects } = useProjects()
   const [search, setSearch] = useState('')
   const [editing, setEditing] = useState(false)
 
@@ -59,6 +61,15 @@ export default function EventDetailPage() {
   }
 
   const attendance = event.attendance ?? {}
+  // A project can be linked while it isn't completed. The event's current
+// project stays in the list even if it has since been completed.
+const linkedProject = projects.find((p) => p.id === event.projectId)
+const projectOptions = projects
+  .filter((p) => p.status !== 'completed' || p.id === event.projectId)
+  .map((p) => ({
+    id: p.id,
+    title: p.status === 'completed' ? `${p.title} (completed)` : p.title,
+  }))
   const isDone = event.status === 'done'
   const autoLocked = isAutoLocked(event)
   const locked = isLocked(event)
@@ -110,12 +121,14 @@ export default function EventDetailPage() {
           <EventForm
             title={`Edit ${event.title}`}
             submitLabel={event.status === 'rejected' ? 'Save and resubmit' : 'Save changes'}
+            projectOptions={projectOptions}
             initialValues={{
               title: event.title,
               date: event.date,
               time: event.time,
               location: event.location,
               description: event.description ?? '',
+              projectId: event.projectId ?? '',
             }}
             onSubmit={async (data) => {
               if (await updateEvent(event.id, data)) setEditing(false)
@@ -145,6 +158,17 @@ export default function EventDetailPage() {
           </p>
           <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
           <EventRecord event={event} />
+          {linkedProject && (
+  <p className="text-sm text-gray-500">
+    Project:{' '}
+    <Link
+      to={`/projects/${linkedProject.id}`}
+      className="text-red-700 hover:underline"
+    >
+      {linkedProject.title}
+    </Link>
+  </p>
+)}
 
           {event.description && (
             <p className="mt-3 text-sm text-gray-700">{event.description}</p>

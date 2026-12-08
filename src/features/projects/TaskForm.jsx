@@ -30,9 +30,8 @@ export default function TaskForm({
     defaultValues: initialValues,
   })
 
-  const submit = (data) => {
-    onSubmit(data)
-    reset(DEFAULTS)
+    const submit = async (data) => {
+    await onSubmit(data)
   }
 
   return (

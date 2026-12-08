@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
-import { useAuth } from '../auth/AuthContext'
 import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
 import { useProjects } from './ProjectsContext'
@@ -13,8 +12,7 @@ const FILTERS = [{ key: 'all', label: 'All' }, ...PROJECT_STATUSES]
 const fmt = (d) => format(parseISO(d), 'MMM d, yyyy')
 
 export default function ProjectsPage() {
-  const { user } = useAuth()
-  const { projects, addProject } = useProjects()
+  const { projects, loading, error, addProject } = useProjects()
   const navigate = useNavigate()
   const [filter, setFilter] = useState('all')
   const [showForm, setShowForm] = useState(false)
@@ -29,10 +27,12 @@ export default function ProjectsPage() {
       return a.endDate.localeCompare(b.endDate)
     })
 
-  const handleCreate = (data) => {
-    const id = addProject(data, user)
-    setShowForm(false)
-    navigate(`/projects/${id}`)
+  const handleCreate = async (data) => {
+    const id = await addProject(data)
+    if (id) {
+      setShowForm(false)
+      navigate(`/projects/${id}`)
+    }
   }
 
   return (
@@ -43,6 +43,12 @@ export default function ProjectsPage() {
       />
 
       <div className="space-y-4 px-6 pb-6">
+        {error && (
+          <div className="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-800">
+            {error}
+          </div>
+        )}
+
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap gap-1">
             {FILTERS.map((f) => (
@@ -74,11 +80,15 @@ export default function ProjectsPage() {
           <ProjectForm onSubmit={handleCreate} onCancel={() => setShowForm(false)} />
         )}
 
-        {visible.length === 0 && <p className="text-gray-500">No projects to show.</p>}
+        {loading && <p className="text-gray-500">Loading projects…</p>}
+        {!loading && visible.length === 0 && (
+          <p className="text-gray-500">No projects to show.</p>
+        )}
 
         {visible.map((project) => {
           const status = PROJECT_STATUSES.find((s) => s.key === project.status)
-          const overdueCount = project.tasks.filter(isOverdue).length
+          const overdueCount =
+            project.status === 'completed' ? 0 : project.tasks.filter(isOverdue).length
 
           return (
             <div key={project.id} className="rounded bg-white p-4 shadow">

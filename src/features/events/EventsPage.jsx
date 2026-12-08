@@ -1,11 +1,12 @@
-import { useState } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState } from 'react'
+import { Link, useSearchParams } from 'react-router-dom'
 import { format, parseISO } from 'date-fns'
 import { useAuth } from '../auth/AuthContext'
+import { usePermissions } from '../../hooks/usePermissions'
+import { useProjects } from '../projects/ProjectsContext'
 import { useEvents, canSeeEvent } from './EventsContext'
 import { useCanDecideEvents } from './useCanDecideEvents'
 import { isAutoLocked, isDatePassed } from './eventRules'
-import Can from '../../components/Can'
 import PageHeader from '../../components/PageHeader'
 import StatusBadge from './StatusBadge'
 import EventForm from './EventForm'
@@ -15,10 +16,41 @@ const FILTERS = ['all', 'pending', 'approved', 'rejected', 'done']
 
 export default function EventsPage() {
   const { user } = useAuth()
+  const { can } = usePermissions()
   const { events, loading, error, addEvent, setStatus } = useEvents()
+  const { projects } = useProjects()
   const { canDecide, waitingOnPresident } = useCanDecideEvents()
+  const [searchParams, setSearchParams] = useSearchParams()
+
   const [showForm, setShowForm] = useState(false)
   const [filter, setFilter] = useState('all')
+  const autoOpened = useRef(false)
+
+  const canCreate = can('events:create')
+
+  // Arriving from a project's "Plan an event" button: /events?project=ID
+  const requestedId = searchParams.get('project')
+  const requestedProject = projects.find(
+    (p) => p.id === requestedId && p.status !== 'completed',
+  )
+
+  // Open the form once, as soon as the requested project is known.
+  useEffect(() => {
+    if (requestedProject && canCreate && !autoOpened.current) {
+      autoOpened.current = true
+      setShowForm(true)
+    }
+  }, [requestedProject, canCreate])
+
+  // Completed projects are locked, so events can't be newly linked to them.
+  const projectOptions = projects
+    .filter((p) => p.status !== 'completed')
+    .map((p) => ({ id: p.id, title: p.title }))
+
+  const closeForm = () => {
+    setShowForm(false)
+    if (searchParams.get('project')) setSearchParams({}, { replace: true })
+  }
 
   const visible = events
     .filter((e) => canSeeEvent(user, e))
@@ -72,24 +104,31 @@ export default function EventsPage() {
             ))}
           </div>
 
-          <Can permission="events:create">
-            {!showForm && (
-              <button
-                onClick={() => setShowForm(true)}
-                className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
-              >
-                + New event
-              </button>
-            )}
-          </Can>
+          {canCreate && !showForm && (
+            <button
+              onClick={() => setShowForm(true)}
+              className="rounded bg-red-700 px-4 py-2 text-white hover:bg-red-800"
+            >
+              + New event
+            </button>
+          )}
         </div>
 
         {showForm && (
           <EventForm
-            onSubmit={async (data) => {
-              if (await addEvent(data)) setShowForm(false)
+            projectOptions={projectOptions}
+            initialValues={{
+              title: '',
+              date: '',
+              time: '',
+              location: '',
+              description: '',
+              projectId: requestedProject?.id ?? '',
             }}
-            onCancel={() => setShowForm(false)}
+            onSubmit={async (data) => {
+              if (await addEvent(data)) closeForm()
+            }}
+            onCancel={closeForm}
           />
         )}
 
@@ -100,6 +139,7 @@ export default function EventsPage() {
 
         {visible.map((event) => {
           const pastDue = event.status === 'pending' && isDatePassed(event)
+          const linkedProject = projects.find((p) => p.id === event.projectId)
 
           return (
             <div key={event.id} className="rounded bg-white p-4 shadow">
@@ -129,6 +169,17 @@ export default function EventsPage() {
                 {event.location}
               </p>
               <p className="text-sm text-gray-500">Owner: {event.ownerName}</p>
+              {linkedProject && (
+                <p className="text-sm text-gray-500">
+                  Project:{' '}
+                  <Link
+                    to={`/projects/${linkedProject.id}`}
+                    className="text-red-700 hover:underline"
+                  >
+                    {linkedProject.title}
+                  </Link>
+                </p>
+              )}
               <EventRecord event={event} />
 
               {event.description && (
